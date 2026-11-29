@@ -311,6 +311,11 @@ at 1920x800.
   the CKC at `fairPlayLicense/license`.
 - The SPC has to be made for the whole key URI (`content_id` `{SKD}`); with
   the bare key id the licence service answers `Invalid`.
-- Browsing in this add-on version fails (its `getLandingPage` call gets no
-  data); search works.
+- Browsing in this add-on version failed with `TypeError: argument of type
+  'NoneType' is not a container` in `_LazyLoad`. Its new batched page loading
+  fetches up to four pages per pass but processes only the last one, outside
+  the per-page loop; when that page fails (`getLandingPage` answers HTTP 400
+  past the end of a list) it runs on `None`. `plugin.video.amazon-test-1.2.5beta1-browse-fix.patch`
+  moves the processing into the per-page loop; it is independent of FairPlay
+  and applies on its own.
 
