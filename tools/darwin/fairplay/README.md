@@ -176,7 +176,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code. Confirmed, see below | Nothing left |
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config. Confirmed, see below | Nothing left |
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | Session token for the `iphone` platform gives a FairPlay HLS stream (`fp_*_hls`) and the Irdeto `getckc` license; certificate URL, request body and content id from the web player. Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate and sends Safari's user agent with the license request. Confirmed, see below | Nothing left |
-| `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand, see below | Live events (F1) fail on the manifest |
+| `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand and live, see below | Nothing left |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
 
 ### Plex on Demand, played through Kodi
@@ -228,6 +228,8 @@ add-on's Widevine path is limited to standard definition). Three key requests
 - The manifest URL carries a signed token, so the player hands it to AVPlayer
   exactly as the add-on gave it; rebuilding it through `CURL` re-encoded the
   query and the manifest request failed with HTTP 400.
-- A live F1 race still fails with HTTP 400 on the manifest from
-  `linear.tv.apple.com`. Not looked into yet.
+- Live events work the same way: an F1 race from `linear.tv.apple.com` plays
+  at 3840x2160 with 5.1 audio. Its keys (`skd://linear/...`, one per tier:
+  `HD_H`, `AUDIO`, `FOUR_K_H`) are answered by `streaming-key-delivery` with
+  the event's `service-id` and `reference-id` parameters.
 
