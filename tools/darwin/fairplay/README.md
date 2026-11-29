@@ -100,3 +100,19 @@ swift attach_probe.swift
 
 The sample buffer it uses is a dummy, so a refusal that is not an authorization
 error needs a closer look before drawing a conclusion.
+
+## HBO Max add-on patch
+
+`slyguy.max-0.3.0-fairplay.patch` is an untested change to Matt Huisman's HBO
+Max add-on (`slyguy.max` 0.3.0). On Apple platforms it asks the service for
+FairPlay HLS instead of Widevine DASH and hands the result to the AVPlayer
+core. Apply it inside the installed add-on directory:
+
+```bash
+patch -p1 < slyguy.max-0.3.0-fairplay.patch
+```
+
+The `fairplay` and `hls` request values and the `licenseUrl` / `certificateUrl`
+response keys are guesses based on the Widevine request. The patch logs the
+playback response so the real names can be read from `kodi.log`. That log line
+contains session specific URLs, so do not share the log unredacted.
