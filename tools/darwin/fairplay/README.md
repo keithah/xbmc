@@ -267,3 +267,24 @@ On 2026-11-29, same setup, add-on 0.5.1 with the patch, a signed-in account:
 - Audio is 5.1 only with the add-on's `ec3` setting on, as on its Widevine
   path.
 
+
+### Netflix probe
+
+`plugin.video.netflix-1.23.5-fairplay-probe.patch` (against the
+SchapplM `htpc-fixes` branch) does not play anything. With
+`fairplay_probe.json` in the add-on's data folder, playing a title requests
+the MSL manifest without inputstream.adaptive and logs the response, redacted,
+to `kodi.log` and `fairplay_probe_manifest.json`. All keys are optional:
+
+```json
+{
+  "esn": "<ESN to present>",
+  "profiles": ["<profile names>"],
+  "params": {"drmType": "<value>", "drmVersion": 0},
+  "drop": ["challenge", "challenges"]
+}
+```
+
+`params` replaces keys of the manifest request, `profiles` replaces the
+profile list, `drop` removes keys. Without the file the add-on is unchanged.
+The debug-level `manifest.json` the add-on saves is not redacted.

@@ -1,0 +1,117 @@
+--- a/resources/lib/navigation/player.py
++++ b/resources/lib/navigation/player.py
+@@ -62,6 +62,10 @@
+              ' [STRM file]' if is_played_from_strm else '',
+              ' [external call]' if G.IS_ADDON_EXTERNAL_CALL else '')
+ 
++    if _fairplay_probe(videoid):
++        xbmcplugin.setResolvedUrl(handle=G.PLUGIN_HANDLE, succeeded=False, listitem=xbmcgui.ListItem())
++        return
++
+     # Profile switch when playing from a STRM file (library)
+     if is_played_from_strm and not _profile_switch():
+         xbmcplugin.endOfDirectory(G.PLUGIN_HANDLE, succeeded=False)
+@@ -93,6 +97,21 @@
+         'is_played_from_strm': is_played_from_strm,
+         'resume_position': resume_position})
+     xbmcplugin.setResolvedUrl(handle=G.PLUGIN_HANDLE, succeeded=True, listitem=list_item)
++
++
++def _fairplay_probe(videoid):
++    """With fairplay_probe.json present, request the manifest without inputstream.adaptive"""
++    try:
++        common.load_file_def('fairplay_probe.json')
++    except Exception:  # pylint: disable=broad-except
++        return False
++    from urllib.request import urlopen
++    url = f'http://127.0.0.1:{G.LOCAL_DB.get_value("nf_server_service_port")}' + MANIFEST_PATH_FORMAT.format(videoid.value)
++    try:
++        urlopen(url, timeout=60).read()
++    except Exception as exc:  # pylint: disable=broad-except
++        LOG.info('FairPlay probe: manifest request ended with {}', exc)
++    return True
+ 
+ 
+ def get_inputstream_listitem(videoid):
+--- a/resources/lib/services/nfsession/msl/msl_handler.py
++++ b/resources/lib/services/nfsession/msl/msl_handler.py
+@@ -31,6 +31,27 @@
+     from resources.lib.services.nfsession.nfsession_ops import NFSessionOperations
+ 
+ 
++def _probe_config():
++    """Probe settings from fairplay_probe.json in the add-on data folder, or None"""
++    try:
++        return json.loads(common.load_file_def('fairplay_probe.json'))
++    except Exception:  # pylint: disable=broad-except
++        return None
++
++
++def _redact(value, key=''):
++    if isinstance(value, dict):
++        return {k: _redact(v, k) for k, v in value.items()}
++    if isinstance(value, list):
++        return [_redact(v, key) for v in value]
++    if isinstance(value, str):
++        if value.startswith('http'):
++            return value.split('?')[0]
++        if len(value) > 120:
++            return '<{} chars> {}...'.format(len(value), value[:24])
++    return value
++
++
+ class MSLHandler:
+     """Handles session management and crypto for license, manifest and event requests"""
+     http_ipc_slots = {}
+@@ -158,6 +179,11 @@
+ 
+         manifest_ver = G.ADDON.getSettingString('msl_manifest_version')
+         profiles = enabled_profiles()
++        probe = _probe_config()
++        if probe:
++            manifest_ver = 'v2'
++            profiles = probe.get('profiles', profiles)
++            esn = probe.get('esn', esn)
+ 
+         LOG.info('Requesting manifest (version {}) for\nVIDEO ID: {}\nESN: {}\nHDCP: {}\nPROFILES:\n{}',
+                  manifest_ver,
+@@ -178,7 +204,22 @@
+             endpoint_url, request_data = self._build_manifest_v2(viewable_id=viewable_id, hdcp_version=hdcp_version,
+                                                                  profiles=profiles, challenge=challenge,
+                                                                  sid=sid, xid=xid)
+-        manifest = self.msl_requests.chunked_request(endpoint_url, request_data, esn)
++        try:
++            manifest = self.msl_requests.chunked_request(endpoint_url, request_data, esn)
++        except Exception as exc:  # pylint: disable=broad-except
++            if probe:
++                LOG.error('FairPlay probe: manifest request failed: {}', exc)
++            raise
++        if probe:
++            LOG.info('FairPlay probe: manifest keys {}', sorted(manifest))
++            redacted = json.dumps(_redact(manifest), indent=1)
++            common.save_file_def('fairplay_probe_manifest.json', redacted.encode('utf-8'))
++            LOG.info('FairPlay probe: redacted manifest saved to fairplay_probe_manifest.json')
++            for track in manifest.get('video_tracks', []):
++                for stream in track.get('streams', []):
++                    LOG.info('FairPlay probe: video stream {}', {
++                        k: stream.get(k) for k in ('content_profile', 'bitrate', 'res_w', 'res_h', 'isDrm')})
++            raise ErrorMsgNoReport('FairPlay probe: manifest received, see kodi.log')
+ 
+         # The xid must be used also for each future MSL requests, until playback stops
+         G.LOCAL_DB.set_value('xid', xid, TABLE_SESSION)
+@@ -314,6 +355,15 @@
+             params['challenges']['default'][0]['xid'] = kwargs['xid']
+         else:
+             params['xid'] = kwargs['xid']
++
++        probe = _probe_config()
++        if probe:
++            params.update(probe.get('params', {}))
++            if 'profiles' in probe:
++                params['profileGroups'] = [{'name': 'default', 'profiles': probe['profiles']}]
++            for key in probe.get('drop', []):
++                params.pop(key, None)
++            LOG.info('FairPlay probe: manifest request params {}', _redact(params))
+ 
+         endpoint_url = ENDPOINTS['manifest'] + create_req_params('prefetch/licensedManifest')
+         request_data = self.msl_requests.build_request_data('licensedManifest', params)

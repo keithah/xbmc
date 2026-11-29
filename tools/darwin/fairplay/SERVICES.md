@@ -46,7 +46,7 @@ far.
 | NOW / WOW / Peacock / SkyShowtime | Paco8 `plugin.video.skyott` | Widevine DASH | Blocked (2026-11-29). Signed in with the add-on, `playouts/vod` returns no assets for FAIRPLAY (or any HLS) to the add-on's Android identity; with a `COMPUTER`/`MACOSX`, `TV`/`TVOS` or `TV`/`APPLETV` user token it finds a FairPlay asset but returns `OVP_00022 No endpoints returned for asset`. The web player signs as `NBCU-WEB-v8`, the add-on as the Android app; the mismatch is the likely cause | Signing as an Apple client |
 | Amazon Prime Video | Sandmann79 | Widevine DASH | Hard. FairPlay license endpoint and JSON framing are known, but it needs a `playbackEnvelope` produced by Amazon's own player code | The envelope |
 | Udemy, DStv, Philo, beIN, Singtel, Magenta TV | various | Widevine | Hard. Tokens or endpoints tied to the Android client | |
-| Netflix | CastagnaIT | Widevine DASH over MSL | Not with AVPlayer. No HLS; the add-on builds the DASH manifest itself | Needs the sample buffer route |
+| Netflix | CastagnaIT (`htpc-fixes` fork) | Widevine DASH over MSL | Unknown. No HLS: the add-on builds the DASH manifest itself, so a FairPlay path would need local HLS playlists built from the MSL manifest. A probe patch logs what the service returns for a FairPlay request (see README) | Whether the service returns FairPlay streams to an Apple client identity at all |
 
 Not relevant: YouTube (the add-on skips DRM formats; normal videos have none),
 and SlyGuy's DRM-free add-ons (Pluto TV, 9now, SBS On Demand, 10play, Nebula
