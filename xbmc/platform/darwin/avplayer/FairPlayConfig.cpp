@@ -237,7 +237,9 @@ bool FairPlayConfig::RequestLicense(const std::string& spc,
       std::string value;
       if (!ExtractJson(response, jsonPath, value))
       {
-        CLog::Log(LOGERROR, "FairPlayConfig: no value at \"{}\" in the license response", jsonPath);
+        // The start of the response usually says why, for example an error object.
+        CLog::Log(LOGERROR, "FairPlayConfig: no value at \"{}\" in the license response: {}",
+                  jsonPath, response.substr(0, 400));
         return false;
       }
       response = std::move(value);
