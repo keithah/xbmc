@@ -43,7 +43,7 @@ far.
 | TVNZ+, 7plus, Stan, Neon, NZ Film | SlyGuy | Widevine | Plausible. DRM and format are request fields | Values, certificates |
 | Sky Sport Now, RugbyPass | SlyGuy | Widevine HLS | Plausible | Whether a FairPlay variant is returned |
 | VTM GO, Streamz, TF1+, 6play | add-ons, Catch-up TV & More | Widevine DASH (DRMtoday) | Plausible | Apple device type |
-| NOW / WOW / Peacock / SkyShowtime | sunsettrack4, Paco8 | Widevine DASH | Hard. Requests are signed with a per-platform key | Signing key for an Apple platform |
+| NOW / WOW / Peacock / SkyShowtime | Paco8 `plugin.video.skyott` | Widevine DASH | Blocked (2026-11-29). Signed in with the add-on, `playouts/vod` returns no assets for FAIRPLAY (or any HLS) to the add-on's Android identity; with a `COMPUTER`/`MACOSX`, `TV`/`TVOS` or `TV`/`APPLETV` user token it finds a FairPlay asset but returns `OVP_00022 No endpoints returned for asset`. The web player signs as `NBCU-WEB-v8`, the add-on as the Android app; the mismatch is the likely cause | Signing as an Apple client |
 | Amazon Prime Video | Sandmann79 | Widevine DASH | Hard. FairPlay license endpoint and JSON framing are known, but it needs a `playbackEnvelope` produced by Amazon's own player code | The envelope |
 | Udemy, DStv, Philo, beIN, Singtel, Magenta TV | various | Widevine | Hard. Tokens or endpoints tied to the Android client | |
 | Netflix | CastagnaIT | Widevine DASH over MSL | Not with AVPlayer. No HLS; the add-on builds the DASH manifest itself | Needs the sample buffer route |
