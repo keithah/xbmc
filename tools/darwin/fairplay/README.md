@@ -164,8 +164,8 @@ DASH-only services would need their segments re-published as HLS for it.
 ## Add-on patches
 
 `SERVICES.md` has the survey of streaming services these come from. The Plex,
-Paramount+, Disney+, Apple TV+, HBO Max and Hulu patches have all been
-played through Kodi (below). All
+Paramount+, Disney+, Apple TV+, HBO Max, Hulu and Amazon Prime Video patches
+have all been played through Kodi (below). All
 switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
@@ -179,6 +179,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand and live, see below | Nothing left |
 | `slyguy.max-0.3.0-fairplay.patch` | FairPlay HLS is only returned to an Apple client (`x-disco-client: IOS:...`); licence request `{"assetId": <key id>, "spc": <base64>}` as JSON, answer `{"ckc": <base64>}`, read from the hbomax.com web player. Confirmed, see below | Nothing left |
 | `slyguy.hulu-0.5.1-fairplay.patch` | `v6/playlist` with `FAIRPLAY` DRM, an `HLS` manifest and `CBCS` segments returns `fp_server` and `fp_cert`; the licence server takes the SPC base64 encoded and answers base64. Confirmed, see below | Nothing left |
+| `plugin.video.amazon-test-1.2.5beta1-fairplay.patch` | The web player's Safari flow: the title page's `playbackEnvelope`, `/playback/prs/GetVodPlaybackResources` for HLS, certificate and session handoff token, `/playback/drm-vod/GetFairPlayLicense` with a JSON body. Confirmed, see below | Live and trailers untested |
 
 ### Plex on Demand, played through Kodi
 
@@ -288,3 +289,28 @@ to `kodi.log` and `fairplay_probe_manifest.json`. All keys are optional:
 `params` replaces keys of the manifest request, `profiles` replaces the
 profile list, `drop` removes keys. Without the file the add-on is unchanged.
 The debug-level `manifest.json` the add-on saves is not redacted.
+
+### Amazon Prime Video, played through Kodi
+
+On 2026-11-29, same setup, Sandmann79's `plugin.video.amazon-test`
+1.2.5~beta1 (Python 3 dependencies from the repository's `packages-py3`) with
+the patch, a signed-in Prime account: Tom Clancy's Jack Ryan: Ghost War plays
+at 1920x800.
+
+- The older `catalog/GetPlaybackResources` the add-on uses returns FairPlay
+  HLS and the certificate when asked with `deviceDrmOverride=FairPlay`,
+  `deviceStreamingTechnologyOverride=HLS` and `operatingSystemName=Mac OS X`,
+  but refuses every `FairPlayLicense` request (`PRS.InvalidRequest`).
+- The web player's flow works. The title page carries a `playbackEnvelope`
+  for the trailer and one for the feature; the feature's `playbackID` is the
+  `titleId`. `POST /playback/prs/GetVodPlaybackResources` (JSON as
+  `text/plain`, with `deviceTypeID`, `deviceID`, `marketplaceID` and
+  `gascEnabled` in the query) returns the HLS URL set, the certificate and
+  `sessionization.sessionHandoffToken`. `POST /playback/drm-vod/GetFairPlayLicense`
+  with `{playbackEnvelope, sessionHandoffToken, licenseChallenge}` answers with
+  the CKC at `fairPlayLicense/license`.
+- The SPC has to be made for the whole key URI (`content_id` `{SKD}`); with
+  the bare key id the licence service answers `Invalid`.
+- Browsing in this add-on version fails (its `getLandingPage` call gets no
+  data); search works.
+

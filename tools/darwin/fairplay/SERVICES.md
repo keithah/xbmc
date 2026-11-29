@@ -2,7 +2,7 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Plex, Paramount+, Disney+, Apple TV+, HBO Max and Hulu have been tested against a live account** (all six play; see the README). Nothing else has. "Verified" means the value
+**Plex, Paramount+, Disney+, Apple TV+, HBO Max, Hulu and Amazon Prime Video have been tested against a live account** (all seven play; see the README). Peacock was tested and is blocked. Nothing else has. "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
@@ -44,7 +44,7 @@ far.
 | Sky Sport Now, RugbyPass | SlyGuy | Widevine HLS | Plausible | Whether a FairPlay variant is returned |
 | VTM GO, Streamz, TF1+, 6play | add-ons, Catch-up TV & More | Widevine DASH (DRMtoday) | Plausible | Apple device type |
 | NOW / WOW / Peacock / SkyShowtime | Paco8 `plugin.video.skyott` | Widevine DASH | Blocked (2026-11-29). Signed in with the add-on, `playouts/vod` returns no assets for FAIRPLAY (or any HLS) to the add-on's Android identity; with a `COMPUTER`/`MACOSX`, `TV`/`TVOS` or `TV`/`APPLETV` user token it finds a FairPlay asset but returns `OVP_00022 No endpoints returned for asset`. The web player signs as `NBCU-WEB-v8`, the add-on as the Android app; the mismatch is the likely cause | Signing as an Apple client |
-| Amazon Prime Video | Sandmann79 | Widevine DASH | Hard. FairPlay license endpoint and JSON framing are known, but it needs a `playbackEnvelope` produced by Amazon's own player code | The envelope |
+| Amazon Prime Video | Sandmann79 `plugin.video.amazon-test` | Widevine DASH | **Plays** with the patch (2026-11-29, see README): the web player's envelope flow, `GetVodPlaybackResources` and `drm-vod/GetFairPlayLicense` | Live, trailers |
 | Udemy, DStv, Philo, beIN, Singtel, Magenta TV | various | Widevine | Hard. Tokens or endpoints tied to the Android client | |
 | Netflix | CastagnaIT (`htpc-fixes` fork) | Widevine DASH over MSL | Unknown. No HLS: the add-on builds the DASH manifest itself, so a FairPlay path would need local HLS playlists built from the MSL manifest. A probe patch logs what the service returns for a FairPlay request (see README) | Whether the service returns FairPlay streams to an Apple client identity at all |
 
