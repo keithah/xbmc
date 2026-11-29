@@ -1,0 +1,51 @@
+diff -ru a/lib/playback.py b/lib/playback.py
+--- a/lib/playback.py	2026-11-29 10:58:25.563109736 +0000
++++ b/lib/playback.py	2026-11-29 10:58:25.574966278 +0000
+@@ -56,6 +56,11 @@
+         for m in clear:
+             if m.get("protocol") == proto and m.get("Part"):
+                 return m, m["Part"][0], proto, False
++    if _apple():
++        for m in medias:
++            part = (m.get("Part") or [{}])[0]
++            if m.get("protocol") == "hls" and m.get("drm") and part:
++                return m, part, "hls", True
+     for m in medias:
+         part = (m.get("Part") or [{}])[0]
+         if m.get("protocol") == "dash" and part.get("drm") == "widevine":
+@@ -63,6 +68,24 @@
+     return None, None, None, None
+ 
+ 
++def _apple():
++    return any(xbmc.getCondVisibility("System.Platform.%s" % x) for x in ("OSX", "IOS", "TVOS"))
++
++
++def _fairplay(li, api, part, headers):
++    kodiutils.log("FairPlay part: %s" % json.dumps(part))
++    # Where the licence and certificate live for the HLS part is a guess.
++    license_url = _abs(api, part.get("license") or part["key"].rsplit("/", 1)[0] + "/license")
++    req = _header_str({"X-Plex-Token": headers["X-Plex-Token"],
++                       "X-Plex-Client-Identifier": headers["X-Plex-Client-Identifier"],
++                       "X-Plex-DRM": "fairplay",
++                       "Content-Type": "application/octet-stream"})
++    cfg = {"license": {"server_url": license_url,
++                       "server_certificate_url": license_url.rsplit("/", 1)[0] + "/certificate",
++                       "req_headers": req}}
++    li.setProperty("inputstream.adaptive.drm", json.dumps({"com.apple.fps": cfg}))
++
++
+ def _abs(api, path):
+     return path if path.startswith("http") else api.base + path
+ 
+@@ -151,7 +174,9 @@
+         if subs:
+             li.setSubtitles(subs)
+ 
+-    if drm:
++    if drm and proto == "hls":
++        _fairplay(li, api, part, headers)
++    elif drm:
+         _widevine(li, _abs(api, part["license"]), headers)
+ 
+     li.setArt(listing.art(item_meta))

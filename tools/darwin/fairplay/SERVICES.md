@@ -1,0 +1,131 @@
+# FairPlay by streaming service
+
+Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
+service, done on 2026-11-29 by reading add-on and open-source client code.
+**Nothing here was tested against a live account.** "Verified" means the value
+was read in the cited source; everything else is an inference from the shape of
+the request.
+
+No Kodi add-on has a working FairPlay path today.
+
+## What a service needs to be playable
+
+1. An HLS manifest with FairPlay keys (`skd://`), as MPEG-TS SAMPLE-AES or
+   fMP4 `cbcs`. `cenc`/CTR HLS that add-ons play with Widevine today will not
+   work.
+2. A license URL and the service's application certificate.
+3. A license exchange this branch can express (see "License framing").
+4. A client identity the service accepts for FairPlay. This is the most common
+   unknown: most add-ons present themselves as an Android TV device.
+
+## Candidates, best first
+
+| Service | Add-on | Today | Outlook | Biggest unknown |
+| --- | --- | --- | --- | --- |
+| Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue already lists a FairPlay HLS part for DRM titles | License and certificate paths for the HLS part |
+| Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. FairPlay license and certificate endpoints are in the public SDK config; raw SPC in, raw CKC out, Bearer auth (verified) | Which `cbcs` scenario the service accepts for an Android TV identity |
+| ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
+| Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Plausible. `HLS_FPS*` asset types are already requested (verified) | FairPlay license and certificate URL; platform name for the session call |
+| Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
+| HBO Max / discovery+ | SlyGuy `slyguy.max`, `slyguy.discovery.plus` | Widevine DASH | Plausible. Request names `widevine` and `dash` explicitly | FairPlay and HLS values, response field names: not found anywhere |
+| Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | Plausible. A third-party client shows `{'type':'FAIRPLAY'}` and CBCS segment types are accepted | HLS manifest type value, Apple device id, license framing |
+| Crunchyroll | smirgol `plugin.video.crunchyroll` | Widevine | Plausible. FairPlay license URL, DRMtoday certificate URL and an iOS play path are known from other clients | Client id tied to device type |
+| Zattoo | `pvr.zattoo`, `plugin.video.zattoo_com` | Widevine DASH, clear `hls7` | Plausible. One `stream_type` field | `hls7_fairplay` is inferred, certificate |
+| waipu.tv | `pvr.waipu` | Widevine DASH (DRMtoday), HLS offered | Plausible | Whether the HLS is FairPlay encrypted |
+| RTBF Auvio | Catch-up TV & More | Widevine | Plausible. `supportedDrms` is a request field; response has `certificateUrl` | Response for FairPlay |
+| DAZN / Kayo | Maven85 `plugin.video.dazn`, SlyGuy `slyguy.kayo.sports` | Widevine DASH | Plausible. `DrmType`, `Format`, `Platform` fields | Accepted values, certificate |
+| Joyn | Maven85 `plugin.video.joyn` | Widevine DASH | Plausible. `protectionSystem`, `streamingFormat`; response has `certificateUrl` | Signature secret per platform |
+| Orange TV France | f-lawe `plugin.video.orange.fr` | Widevine DASH | Plausible. This is the service the 2022 proof of concept played | Apple `deviceModel`, FairPlay key system string, certificate. The 2022 changes are not published |
+| Sky Go NZ | SlyGuy `slyguy.skygo.nz` | Widevine DASH | Plausible. GraphQL schema has a `FairplayLicense` type with `certificateUri` | Whether the Android app id may ask for it |
+| TVNZ+, 7plus, Stan, Neon, NZ Film | SlyGuy | Widevine | Plausible. DRM and format are request fields | Values, certificates |
+| Sky Sport Now, RugbyPass | SlyGuy | Widevine HLS | Plausible | Whether a FairPlay variant is returned |
+| VTM GO, Streamz, TF1+, 6play | add-ons, Catch-up TV & More | Widevine DASH (DRMtoday) | Plausible | Apple device type |
+| NOW / WOW / Peacock / SkyShowtime | sunsettrack4, Paco8 | Widevine DASH | Hard. Requests are signed with a per-platform key | Signing key for an Apple platform |
+| Amazon Prime Video | Sandmann79 | Widevine DASH | Hard. FairPlay license endpoint and JSON framing are known, but it needs a `playbackEnvelope` produced by Amazon's own player code | The envelope |
+| Udemy, DStv, Philo, beIN, Singtel, Magenta TV | various | Widevine | Hard. Tokens or endpoints tied to the Android client | |
+| Netflix | CastagnaIT | Widevine DASH over MSL | Not with AVPlayer. No HLS; the add-on builds the DASH manifest itself | Needs the sample buffer route |
+
+Not relevant: YouTube (the add-on skips DRM formats; normal videos have none),
+and SlyGuy's DRM-free add-ons (Pluto TV, 9now, SBS On Demand, 10play, Nebula
+and others).
+
+## Details worth keeping
+
+**Disney+.** From the public SDK config
+(`client-sdk-configs.bamgrid.com/bam-sdk/v7.0/disney-svod-3d9324fc/android/v19.0.0/google/tv/prod.json`):
+license `POST https://disney.playback.edge.bamgrid.com/fairplay/v1/obtain-license`
+(linear: `/fairplay/v1/channel/obtain-license`) with
+`Content-Type: application/octet-stream` and `Authorization: Bearer`;
+certificate `https://playback-certs.bamgrid.com/static/v1.0/disney/fairplay.cer`.
+Scenario names seen in third-party tools include `tv-drm-cbcs`,
+`apple-tv-drm-cbcs`, `handset-drm-cbcs`, `cbcs-regular`, `browser-cbcs` and
+`restricted-drm-cbcs-sw`. `cbcs-high` was not seen anywhere.
+
+**Paramount+.** `assetTypes` `HLS_FPS`, `HLS_FPS_HDR`, `HLS_FPS_PRECON` on
+link.theplatform.com. The license session
+(`/v3.1/{platform}/irdeto-control/session-token.json`) returns a Widevine URL
+for the `desktop` and `androidphone` platforms. Irdeto Control FairPlay takes
+the raw SPC with `contentId` and `keyId` from the `skd://` URI as URL query
+parameters, which this branch cannot build yet.
+
+**Apple TV+.** License `POST
+https://play-edge.itunes.apple.com/WebObjects/MZPlayLocal.woa/wa/fpsRequest`
+with a JSON envelope: `{"streaming-request":{"version":1,"streaming-keys":
+[{"lease-action":"start","id":1,"challenge":"<base64>","key-system":"...",
+"uri":"<key uri>","adamId":"..."}]}}`, answered by
+`streaming-response/streaming-keys/0/license` in base64. The add-on sends
+`com.widevine.alpha` and the `data:` key URI; FairPlay would send the `skd://`
+URI. The request template and JSON unwrapper on this branch can express that.
+Leases must be released when playback stops, which the add-on does in its own
+proxy.
+
+**Plex.** DRM titles list an HLS media whose part is FairPlay next to the DASH
+media. The Widevine license is `POST {vod}/library/parts/<id>-dash/license`
+with header `X-Plex-DRM: widevine`, raw in and out.
+
+**Hulu.** `POST https://play.hulu.com/v6/playlist`; `playback.drm.values`
+accepts `{'type':'FAIRPLAY'}` and `playback.segments.values` accepts
+`{"type":"FMP4","encryption":{"mode":"CBCS","type":"CENC"}}` and an MPEG-TS
+SAMPLE-AES form (seen in a third-party client).
+
+**Amazon.** License `POST
+https://atv-ps.primevideo.com/playback/drm-vod/GetFairPlayLicense?titleId=`
+with JSON `{"playbackEnvelope","sessionHandoffToken","licenseChallenge"}`; CKC
+at `fairPlayLicense.license`; certificate in the playback resources at
+`fairPlayApplicationCertificate.result.encodedApplicationCertificate`.
+
+**Crunchyroll.** License
+`https://cr-license-proxy.prd.crunchyrollsvc.com/v1/license/fairPlay`,
+certificate `https://lic.drmtoday.com/license-server-fairplay/cert/`, play
+endpoint `https://cr-play-service.prd.crunchyrollsvc.com/v1/{id}/ios/iphone/play`.
+
+## License framing by DRM vendor
+
+Read from the THEOplayer DRM integration samples, Shaka Player and DoveRunner
+samples.
+
+| Vendor | Request body | Response | Auth | Content id |
+| --- | --- | --- | --- | --- |
+| Axinom | raw SPC | raw CKC | `X-AxDRM-Message` | not sent |
+| EZDRM | raw SPC | raw CKC | asset id in the URL | from the `skd://` URI |
+| BAMTech (Disney+, ESPN+) | raw SPC | raw CKC | `Authorization: Bearer` | not sent |
+| Irdeto Control | raw SPC, `contentId` and `keyId` in the URL | raw CKC | varies | query of the `skd://` URI |
+| DRMtoday | form `spc=<url encoded base64>&<skd url>` | base64, sometimes in `<ckc>` | `dt-custom-data` | whole `skd://` URL |
+| PallyCon / DoveRunner | form `spc=<base64>` | base64 | `pallycon-customdata-v2` | not sent |
+| BuyDRM KeyOS | `spc=<base64>&assetId=<id>` | base64, sometimes in `<ckc>` | `x-keyos-authorization` | from the `skd://` URI |
+| Azure Media Services | `spc=<base64>&assetId=<id>` | `<ckc>base64</ckc>` | `Authorization: Bearer` | from the `skd://` URI |
+| VUDRM | JSON `{token, contentId, payload}` | raw CKC | `x-vudrm-token` | from the `skd://` URI |
+| Verimatrix | form `spc=<base64>` or JSON `{spc}` | base64 or JSON `.ckc` | varies | host of the `skd://` URI |
+| Nagra | raw SPC | JSON `.CkcMessage` (base64) | `nv-authorizations` | base64 of the URI host |
+| Comcast / thePlatform | JSON `{getFairplayLicense:{releasePid, spcMessage}}` | JSON `.getFairplayLicenseResponse.ckcResponse` | token in the URL | `releasePid` |
+| Apple (TV+, iTunes) | JSON envelope, base64 challenge | JSON, base64 | Bearer and media user token | key URI in the body |
+
+The branch covers raw, base64, form and JSON request bodies through the request
+template, and raw, base64, `<ckc>` and JSON responses. Not covered yet:
+
+- A content identifier other than the `skd://` URI without its scheme. Shaka's
+  default is the host part only.
+- License URL parameters taken from parts of the `skd://` URI (Irdeto Control,
+  EZDRM asset ids).
+- A certificate that is base64 text or sits inside a JSON response.
+- Any per-key value other than the key URI (`assetId`, `releasePid`).

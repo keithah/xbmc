@@ -31,8 +31,9 @@ FairPlay HLS manifest:
       "server_certificate": "<base64 DER>",
       "server_certificate_url": "https://license.example/fps.cer",
       "req_headers": "Authorization=Bearer%20abc&X-Custom=1",
-      "wrapper": "base64",
-      "unwrapper": "base64"
+      "req_data": "<base64 of: spc={CHA-B64U}&assetId=123>",
+      "unwrapper": "json,base64",
+      "unwrapper_params": {"path_data": "ckc"}
     }
   }
 }
@@ -41,8 +42,17 @@ FairPlay HLS manifest:
 - One of `server_certificate` or `server_certificate_url` is required.
   `server_certificate_url` is an addition; the other keys are the ones
   inputstream.adaptive defines.
-- `wrapper` / `unwrapper` only understand `base64`. Without them the SPC is
-  posted raw and the response is used as the CKC as is.
+- Without further keys the raw SPC is posted and the response is used as the
+  CKC as is.
+- `req_data` is a base64 encoded body template. `{CHA-RAW}`, `{CHA-B64}` and
+  `{CHA-B64U}` insert the SPC raw, base64 encoded, or base64 and URL encoded.
+  `{SKD}` and `{SKD-U}` insert the key URI of the playlist; these two are
+  additions. The same placeholders work in `server_url`.
+- `wrapper` is a comma separated list of `base64` and `urlenc`, applied to the
+  body in order.
+- `unwrapper` is a comma separated list of `json` and `base64`, applied to the
+  response in order. `json` takes the string at `unwrapper_params.path_data`,
+  for example `"result/keys/0/ckc"`. `base64` also strips a `<ckc>` element.
 - The content identifier is the `skd://` URI without its scheme.
 - `inputstream.adaptive.manifest_headers`, `inputstream.adaptive.stream_headers`
   and `url|Name=value` options are sent with playlist and segment requests.
@@ -96,7 +106,7 @@ it shows whether the build, network and stream are fine on their own.
 - The build: the new sources are uncompiled.
 - FairPlay may refuse to produce a key request in an unsigned or ad-hoc signed
   build or command line tool, and it does not work in the simulator.
-- A license server that wraps its response needs `"unwrapper":"base64"`.
+- A license server that wraps its response needs an `unwrapper`.
 
 ## Known limits
 
@@ -134,37 +144,17 @@ swift attach_probe.swift
 The sample buffer it uses is a dummy, so a refusal that is not an authorization
 error needs a closer look before drawing a conclusion.
 
-## HBO Max add-on patch
+## Add-on patches
 
-`slyguy.max-0.3.0-fairplay.patch` is an untested change to Matt Huisman's HBO
-Max add-on (`slyguy.max` 0.3.0). On Apple platforms it asks the service for
-FairPlay HLS instead of Widevine DASH and hands the result to the AVPlayer
-core. Apply it inside the installed add-on directory:
+`SERVICES.md` has the survey of streaming services these come from. All four
+patches are untested, switch to FairPlay only on Apple platforms, and log the
+service's playback response so wrong guesses can be corrected. Those log lines
+contain session tokens: do not share `kodi.log` unredacted. Apply each inside
+the installed add-on directory with `patch -p1 < file.patch`.
 
-```bash
-patch -p1 < slyguy.max-0.3.0-fairplay.patch
-```
-
-The `fairplay` and `hls` request values and the `licenseUrl` / `certificateUrl`
-response keys are guesses based on the Widevine request. The patch logs the
-playback response so the real names can be read from `kodi.log`. That log line
-contains session specific URLs, so do not share the log unredacted.
-
-## Disney+ add-on patch
-
-`slyguy.disney.plus-0.20.33-fairplay.patch` does the same for Matt Huisman's
-Disney+ add-on, which already plays HLS. The service's public SDK config lists
-`fairPlayLicense`, `fairPlayLinearLicense` and `fairPlayCertificate` endpoints,
-and the patch uses those. The playback scenario name `cbcs-high` is a guess by
-analogy with `ctr-high`, and the license request and response formats are
-unknown. Untested.
-
-## Paramount+ add-on patch
-
-`slyguy.paramount.plus-0.9.21-fairplay.patch` makes the Paramount+ add-on
-prefer the `HLS_FPS*` assets it already knows about on Apple platforms. The
-service only returns a Widevine license URL, so the FairPlay license and
-certificate URLs are derived from it by guessing Irdeto's usual paths
-(`/streaming/getckc`, `/streaming/getcertificate`). The patch logs the session
-and the chosen asset so the guesses can be corrected; that log output contains
-session tokens. Untested.
+| Patch | What is known | What is guessed |
+| --- | --- | --- |
+| `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | DRM titles list a FairPlay HLS part; free service | License and certificate paths, `X-Plex-DRM: fairplay` |
+| `slyguy.disney.plus-0.20.33-fairplay.patch` | License and certificate endpoints, raw framing, Bearer auth | Scenario `tv-drm-cbcs` being accepted for the add-on's Android TV identity |
+| `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types | License and certificate URLs (Irdeto paths), session platform |
+| `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |

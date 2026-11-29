@@ -15,8 +15,8 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
  
          scenario = 'ctr-high' if wv_secure else 'ctr-regular'
 +        if fairplay:
-+            # Assumed name, by analogy with the ctr scenarios
-+            scenario = 'cbcs-high'
++            # Seen in third party tools; apple-tv-drm-cbcs and handset-drm-cbcs are alternatives
++            scenario = 'tv-drm-cbcs'
          endpoint = self._endpoint(self.get_config()['services']['media']['client']['endpoints']['mediaPayload']['href'].format(scenario=scenario))
          playback_data = self._session.post(endpoint, headers=headers, json=payload).json()
          self._check_errors(playback_data)
