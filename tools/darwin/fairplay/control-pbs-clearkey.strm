@@ -1,0 +1,3 @@
+#KODIPROP:inputstream=inputstream.adaptive
+#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|302f80dd411e4886bca5bb1f8018a024:15b2aaf906ebec6309d40f91289127b8
+https://pbs.github.io/test-streams/pbs/test-pattern-drm/pbs-bars_avc.m3u8
