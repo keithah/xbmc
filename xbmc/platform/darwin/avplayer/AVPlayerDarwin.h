@@ -41,6 +41,7 @@ public:
   bool SeekTimeRelative(int64_t iTime) override;
   void SetSpeed(float speed) override;
   bool IsRenderingVideo() const override { return IsPlaying(); }
+  bool OnAction(const CAction& action) override;
 
   int GetAudioStreamCount() const override;
   int GetAudioStream() override;

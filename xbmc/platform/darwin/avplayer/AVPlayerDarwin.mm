@@ -14,6 +14,9 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "cores/DataCacheCore.h"
+#include "input/actions/Action.h"
+#include "input/actions/ActionIDs.h"
+#include "interfaces/AnnouncementManager.h"
 #include "messaging/ApplicationMessenger.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
@@ -97,6 +100,7 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
 - (void)start;
 - (void)stop;
 - (AVMediaSelectionGroup*)groupForCharacteristic:(AVMediaCharacteristic)characteristic;
+- (void)publishStreamInfo;
 
 @end
 
@@ -107,7 +111,11 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
   id m_timeObserver;
   bool m_observing;
 #if defined(TARGET_DARWIN_OSX)
+  NSWindow* m_window; // Kodi's window
   KODIAVPlayerView* m_view;
+  NSView* m_glContent;
+  BOOL m_savedWindowOpaque;
+  NSColor* m_savedWindowBackground;
 #else
   UIView* m_glView;
 #endif
@@ -143,12 +151,24 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
     if ([window.contentView isKindOfClass:NSClassFromString(@"OSXGLView")])
       content = window.contentView;
   }
-  m_view = [[KODIAVPlayerView alloc] initWithFrame:content.bounds];
+  // The video view goes below Kodi's GL view, as a sibling in the same window, and the GL
+  // surface is made transparent, so the GUI is drawn over the video the way it is on iOS and
+  // tvOS. Protected video cannot be read back into the GL view, so it can only be layered.
+  m_glContent = content;
+  m_window = content.window;
+  m_savedWindowOpaque = m_window.opaque;
+  m_savedWindowBackground = m_window.backgroundColor;
+
+  m_view = [[KODIAVPlayerView alloc] initWithFrame:content.frame];
   m_view.layer = m_layer;
   m_view.wantsLayer = YES;
   m_view.layer.backgroundColor = NSColor.blackColor.CGColor;
   m_view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-  [content addSubview:m_view];
+  [content.superview addSubview:m_view positioned:NSWindowBelow relativeTo:content];
+
+  m_window.opaque = NO;
+  m_window.backgroundColor = NSColor.blackColor;
+  [self setGLSurfaceOpaque:NO];
 #else
   UIView* root = g_xbmcController.view;
   for (UIView* view in root.subviews)
@@ -225,6 +245,11 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
 #if defined(TARGET_DARWIN_OSX)
   [m_view removeFromSuperview];
   m_view = nil;
+  m_window.opaque = m_savedWindowOpaque;
+  m_window.backgroundColor = m_savedWindowBackground;
+  [self setGLSurfaceOpaque:YES];
+  m_glContent = nil;
+  m_window = nil;
 #else
   [m_layer removeFromSuperlayer];
   if (m_glView)
@@ -235,6 +260,60 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
   }
 #endif
   m_layer = nil;
+}
+
+#if defined(TARGET_DARWIN_OSX)
+- (void)setGLSurfaceOpaque:(BOOL)opaque
+{
+  if (![m_glContent respondsToSelector:@selector(openGLContext)])
+    return;
+  NSOpenGLContext* context = [(NSOpenGLView*)m_glContent openGLContext];
+  GLint value = opaque ? 1 : 0;
+  [context setValues:&value forParameter:NSOpenGLContextParameterSurfaceOpacity];
+}
+#endif
+
+- (void)publishStreamInfo
+{
+  // What the player process info dialog shows. AVPlayer decodes in the system, so this is
+  // what the item reports rather than what a decoder chose.
+  CDataCacheCore& cache = CServiceBroker::GetDataCacheCore();
+  const CGSize size = _item.presentationSize;
+  if (size.width > 0 && size.height > 0)
+  {
+    cache.SetVideoDimensions(static_cast<int>(size.width), static_cast<int>(size.height));
+    cache.SetVideoDAR(static_cast<float>(size.width / size.height));
+  }
+  for (AVPlayerItemTrack* track in _item.tracks)
+  {
+    AVAssetTrack* assetTrack = track.assetTrack;
+    if (!track.enabled || !assetTrack)
+      continue;
+    CMFormatDescriptionRef format =
+        assetTrack.formatDescriptions.count
+            ? (__bridge CMFormatDescriptionRef)assetTrack.formatDescriptions.firstObject
+            : nullptr;
+    if ([assetTrack.mediaType isEqualToString:AVMediaTypeVideo])
+    {
+      if (assetTrack.nominalFrameRate > 0)
+        cache.SetVideoFps(assetTrack.nominalFrameRate);
+    }
+    else if ([assetTrack.mediaType isEqualToString:AVMediaTypeAudio] && format)
+    {
+      const AudioStreamBasicDescription* asbd =
+          CMAudioFormatDescriptionGetStreamBasicDescription(format);
+      if (asbd)
+      {
+        cache.SetAudioSampleRate(static_cast<int>(asbd->mSampleRate));
+        cache.SetAudioChannels(std::to_string(asbd->mChannelsPerFrame) + " channels");
+        if (asbd->mBitsPerChannel > 0)
+          cache.SetAudioBitsPerSample(static_cast<int>(asbd->mBitsPerChannel));
+      }
+    }
+  }
+  AVPlayerItemAccessLogEvent* event = _item.accessLog.events.lastObject;
+  if (event && event.indicatedBitrate > 0)
+    cache.SetVideoLiveBitRate(static_cast<int>(event.indicatedBitrate));
 }
 
 - (AVMediaSelectionGroup*)groupForCharacteristic:(AVMediaCharacteristic)characteristic
@@ -399,6 +478,10 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
             subtitleOption ? static_cast<int>([subtitles.options indexOfObject:subtitleOption])
                            : -1;
       }
+      CDataCacheCore& cache = CServiceBroker::GetDataCacheCore();
+      cache.SetVideoDecoderName("AVPlayer (FairPlay)", true);
+      cache.SetAudioDecoderName("AVPlayer");
+      [ready publishStreamInfo];
       if (startTime > 0)
         [ready.player seekToTime:CMTimeMakeWithSeconds(startTime, 1000)];
       [ready.player play];
@@ -418,6 +501,7 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
       impl->time = current;
       impl->totalTime = total;
       CServiceBroker::GetDataCacheCore().SetPlayTimes(0, current, 0, total);
+      [weakController publishStreamInfo];
     };
 
     impl->controller = controller;
@@ -426,9 +510,8 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
 
   m_impl->playing = true;
   m_impl->paused = false;
-#if defined(TARGET_DARWIN_EMBEDDED)
+  // The video is a layer of its own, so the GUI has to be drawn over it with a clear background.
   CServiceBroker::GetDataCacheCore().SetVideoRender(true);
-#endif
   CServiceBroker::GetDataCacheCore().SetSpeed(1.0f, 1.0f);
   m_callback.OnPlayBackStarted(file);
   CServiceBroker::GetAppMessenger()->PostMsg(TMSG_SWITCHTOFULLSCREEN);
@@ -626,4 +709,17 @@ void CAVPlayerDarwin::SetSubtitleVisible(bool bVisible)
     m_impl->subtitleIndex = index;
   }
   m_impl->Select(AVMediaCharacteristicLegible, index);
+}
+
+bool CAVPlayerDarwin::OnAction(const CAction& action)
+{
+  switch (action.GetID())
+  {
+    case ACTION_PLAYER_PROCESS_INFO:
+      CServiceBroker::GetAnnouncementManager()->Announce(
+          ANNOUNCEMENT::PlayerEvent{ANNOUNCEMENT::EVENT::PLAYER::ProcessInfo{}});
+      return true;
+    default:
+      return false;
+  }
 }

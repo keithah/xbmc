@@ -114,9 +114,10 @@ it shows whether the build, network and stream are fine on their own.
 
 ## Known limits
 
-- macOS: the video view sits above the Kodi GL view, so the OSD and other GUI
-  are hidden during playback. Keyboard and remote input still reach Kodi.
-  iOS/tvOS put the video below the GUI the way the tvOS HDR video layer does.
+- The video is a layer below Kodi's GUI on every platform: on macOS a view
+  under the GL view in the same window, with the GL surface made transparent.
+  The player process info dialog shows what AVPlayer reports (resolution,
+  audio format, bitrate), not decoder details, and no frame rate for HLS.
 - HLS only. AVPlayer does not play DASH.
 - No resume bookmarks, chapters, video stream info, or display mode switching.
 - Request headers use the undocumented `AVURLAssetHTTPHeaderFieldsKey`.
