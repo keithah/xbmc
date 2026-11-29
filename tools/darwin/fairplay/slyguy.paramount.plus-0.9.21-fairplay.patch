@@ -50,34 +50,39 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
              return link
 diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
 --- a/resources/lib/plugin.py	2026-11-29 10:54:46.832780031 +0000
-+++ b/resources/lib/plugin.py	2026-11-29 10:54:46.847109362 +0000
-@@ -1,9 +1,11 @@
++++ b/resources/lib/plugin.py	2026-11-29 11:09:51.408516560 +0000
+@@ -1,9 +1,13 @@
 +import json
  import time
++from base64 import b64encode
  import codecs
  from xml.sax.saxutils import escape
  from xml.dom.minidom import parseString
  
  import arrow
 +from kodi_six import xbmc
++from slyguy.util import get_url_headers
  from slyguy import monitor, plugin, gui, userdata, signals, inputstream
  from slyguy.exceptions import PluginError
  from slyguy.drm import is_wv_secure
-@@ -682,7 +684,30 @@
+@@ -682,7 +686,33 @@
  def play(video_id, **kwargs):
      return _play(video_id, **kwargs)
  
 +def _play_fairplay(video_id):
 +    data = api.play(video_id, fairplay=True)
 +
-+    # The session only returns a Widevine license URL. The FairPlay paths below
-+    # follow Irdeto's usual layout and are guesses.
-+    license_url = data['license_url'].replace('/widevine/getlicense', '/streaming/getckc')
-+    certificate_url = license_url.split('/streaming/')[0] + '/streaming/getcertificate?applicationId=cbsi'
++    # As the Paramount+ web player does it on Safari: the license URL is the
++    # key URI of the playlist with https, the content id its ContentId parameter.
 +    drm = {'com.apple.fps': {'license': {
-+        'server_url': license_url,
-+        'server_certificate_url': certificate_url,
-+        'req_headers': 'authorization=Bearer%20{}'.format(data['license_token']),
++        'server_url': 'https://{SKD-ID}',
++        'server_certificate_url': 'https://cbsi.live.ott.irdeto.com/licenseServer/streaming/v1/cbsi/getcertificate?applicationId=cbsi',
++        'req_headers': get_url_headers({
++            'Authorization': 'Bearer {}'.format(data['license_token']),
++            'Content-Type': 'application/x-www-form-urlencoded',
++        }),
++        'req_data': b64encode(b'spc={CHA-B64U}&{CONTENT-ID}').decode('ascii'),
++        'content_id': '{SKD-PARAM:ContentId}',
 +    }}}
 +
 +    return plugin.Item(

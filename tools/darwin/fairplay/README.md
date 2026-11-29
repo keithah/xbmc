@@ -48,12 +48,16 @@ FairPlay HLS manifest:
   `{CHA-B64U}` insert the SPC raw, base64 encoded, or base64 and URL encoded.
   `{SKD}` and `{SKD-U}` insert the key URI of the playlist; these two are
   additions. The same placeholders work in `server_url`.
+- `content_id` is an addition: a template for the content identifier of the
+  key request. It defaults to `{SKD-ID}`, the key URI without its scheme.
+  Also available, here and in `server_url` and `req_data`: `{SKD-HOST}`,
+  `{SKD-PARAM:name}` for a query parameter of the key URI, and `{CONTENT-ID}`
+  in `server_url` and `req_data`.
 - `wrapper` is a comma separated list of `base64` and `urlenc`, applied to the
   body in order.
 - `unwrapper` is a comma separated list of `json` and `base64`, applied to the
   response in order. `json` takes the string at `unwrapper_params.path_data`,
   for example `"result/keys/0/ckc"`. `base64` also strips a `<ckc>` element.
-- The content identifier is the `skd://` URI without its scheme.
 - `inputstream.adaptive.manifest_headers`, `inputstream.adaptive.stream_headers`
   and `url|Name=value` options are sent with playlist and segment requests.
 
@@ -156,5 +160,5 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | --- | --- | --- |
 | `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | DRM titles list a FairPlay HLS part; free service | License and certificate paths, `X-Plex-DRM: fairplay` |
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | License and certificate endpoints, raw framing, Bearer auth | Scenario `tv-drm-cbcs` being accepted for the add-on's Android TV identity |
-| `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types | License and certificate URLs (Irdeto paths), session platform |
+| `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types; certificate URL, license URL rule, request body and content id, read from the web player's Safari code | That the add-on's `desktop` session token is accepted for FairPlay |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |

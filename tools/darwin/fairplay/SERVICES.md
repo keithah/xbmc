@@ -25,7 +25,7 @@ No Kodi add-on has a working FairPlay path today.
 | Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue already lists a FairPlay HLS part for DRM titles | License and certificate paths for the HLS part |
 | Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. FairPlay license and certificate endpoints are in the public SDK config; raw SPC in, raw CKC out, Bearer auth (verified) | Which `cbcs` scenario the service accepts for an Android TV identity |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
-| Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Plausible. `HLS_FPS*` asset types are already requested (verified) | FairPlay license and certificate URL; platform name for the session call |
+| Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Good. `HLS_FPS*` asset types are already requested and the whole license flow is known from the web player | Whether the `desktop` session token is accepted for FairPlay |
 | Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
 | HBO Max / discovery+ | SlyGuy `slyguy.max`, `slyguy.discovery.plus` | Widevine DASH | Plausible. Request names `widevine` and `dash` explicitly | FairPlay and HLS values, response field names: not found anywhere |
 | Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | Plausible. A third-party client shows `{'type':'FAIRPLAY'}` and CBCS segment types are accepted | HLS manifest type value, Apple device id, license framing |
@@ -62,11 +62,20 @@ Scenario names seen in third-party tools include `tv-drm-cbcs`,
 `restricted-drm-cbcs-sw`. `cbcs-high` was not seen anywhere.
 
 **Paramount+.** `assetTypes` `HLS_FPS`, `HLS_FPS_HDR`, `HLS_FPS_PRECON` on
-link.theplatform.com. The license session
-(`/v3.1/{platform}/irdeto-control/session-token.json`) returns a Widevine URL
-for the `desktop` and `androidphone` platforms. Irdeto Control FairPlay takes
-the raw SPC with `contentId` and `keyId` from the `skd://` URI as URL query
-parameters, which this branch cannot build yet.
+link.theplatform.com. Read from the web player's Safari code path (Avia
+player, 2026-11-29):
+
+- Certificate: `https://cbsi.live.ott.irdeto.com/licenseServer/streaming/v1/cbsi/getcertificate?applicationId=cbsi`,
+  plain GET, binary.
+- License URL: the playlist's `skd://` key URI with `https://` instead, query
+  kept. The session token response has no FairPlay field.
+- Content id: the `ContentId` query parameter of the key URI.
+- Request: `POST`, `Content-Type: application/x-www-form-urlencoded`,
+  `Authorization: Bearer <ls_session>`, body
+  `spc=<url encoded base64 SPC>&<content id>`. Response: raw CKC.
+- The session token call sends nothing FairPlay specific, so the add-on's
+  `desktop` platform is expected to work. Not confirmed.
+- Whether the segments are MPEG-TS or fMP4 was not found.
 
 **Apple TV+.** License `POST
 https://play-edge.itunes.apple.com/WebObjects/MZPlayLocal.woa/wa/fpsRequest`
@@ -123,9 +132,5 @@ samples.
 The branch covers raw, base64, form and JSON request bodies through the request
 template, and raw, base64, `<ckc>` and JSON responses. Not covered yet:
 
-- A content identifier other than the `skd://` URI without its scheme. Shaka's
-  default is the host part only.
-- License URL parameters taken from parts of the `skd://` URI (Irdeto Control,
-  EZDRM asset ids).
 - A certificate that is base64 text or sits inside a JSON response.
 - Any per-key value other than the key URI (`assetId`, `releasePid`).
