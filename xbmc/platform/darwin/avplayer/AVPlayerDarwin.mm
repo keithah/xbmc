@@ -168,6 +168,10 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
 #endif
 
   [_item addObserver:self forKeyPath:@"status" options:NSKeyValueObservingOptionNew context:nil];
+  [_player addObserver:self
+            forKeyPath:@"outputObscuredDueToInsufficientExternalProtection"
+               options:NSKeyValueObservingOptionInitial
+               context:nil];
   m_observing = true;
   [NSNotificationCenter.defaultCenter addObserver:self
                                          selector:@selector(itemDidEnd:)
@@ -205,6 +209,7 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
   if (m_observing)
   {
     [_item removeObserver:self forKeyPath:@"status"];
+    [_player removeObserver:self forKeyPath:@"outputObscuredDueToInsufficientExternalProtection"];
     m_observing = false;
   }
   [NSNotificationCenter.defaultCenter removeObserver:self];
@@ -242,6 +247,14 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
                         change:(NSDictionary<NSKeyValueChangeKey, id>*)change
                        context:(void*)context
 {
+  if (object == _player)
+  {
+    // Screen sharing and unprotected displays make the system blank the video.
+    CLog::Log(LOGINFO, "CAVPlayerDarwin: video output obscured by content protection: {}",
+              _player.outputObscuredDueToInsufficientExternalProtection ? "yes" : "no");
+    return;
+  }
+
   dispatch_async(dispatch_get_main_queue(), ^{
     if (self.item.status == AVPlayerItemStatusReadyToPlay && self.onReady)
     {
