@@ -139,7 +139,9 @@ NSError* MakeError(NSString* description)
         contentKeyRequest:(AVContentKeyRequest*)keyRequest
          didFailWithError:(NSError*)error
 {
-  CLog::Log(LOGERROR, "KODIFairPlayKeySession: key request failed: {}", Describe(error));
+  CLog::Log(LOGERROR, "KODIFairPlayKeySession: key request failed: {} [{}] {}", Describe(error),
+            [keyRequest.identifier description].UTF8String ?: "",
+            error.description.UTF8String ?: "");
 }
 
 @end
