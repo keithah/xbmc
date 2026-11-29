@@ -18,17 +18,49 @@
 #include "utils/log.h"
 
 #include <cstdlib>
+#include <string_view>
 
 namespace
 {
 constexpr const char* PROP_DRM = "inputstream.adaptive.drm";
 constexpr const char* KEY_SYSTEM_PREFIX = "com.apple.fps";
 
-void ReplacePlaceholders(std::string& text, const std::string& spc, const std::string& keyUri)
+constexpr std::string_view SKD_SCHEME = "skd://";
+constexpr std::string_view PARAM_PLACEHOLDER = "{SKD-PARAM:";
+
+std::string GetQueryParameter(const std::string& uri, const std::string& name)
 {
-  StringUtils::Replace(text, "{CHA-RAW}", spc);
-  StringUtils::Replace(text, "{CHA-B64U}", CURL::Encode(Base64::Encode(spc)));
-  StringUtils::Replace(text, "{CHA-B64}", Base64::Encode(spc));
+  const size_t query = uri.find('?');
+  if (query == std::string::npos)
+    return "";
+
+  for (const std::string& parameter : StringUtils::Split(uri.substr(query + 1), '&'))
+  {
+    const size_t pos = parameter.find('=');
+    if (pos != std::string::npos && parameter.substr(0, pos) == name)
+      return CURL::Decode(parameter.substr(pos + 1));
+  }
+  return "";
+}
+
+void ReplaceKeyUriPlaceholders(std::string& text, const std::string& keyUri)
+{
+  const std::string id =
+      StringUtils::StartsWith(keyUri, SKD_SCHEME) ? keyUri.substr(SKD_SCHEME.size()) : keyUri;
+
+  size_t start;
+  while ((start = text.find(PARAM_PLACEHOLDER)) != std::string::npos)
+  {
+    const size_t end = text.find('}', start);
+    if (end == std::string::npos)
+      break;
+    const size_t nameStart = start + PARAM_PLACEHOLDER.size();
+    text.replace(start, end - start + 1,
+                 GetQueryParameter(keyUri, text.substr(nameStart, end - nameStart)));
+  }
+
+  StringUtils::Replace(text, "{SKD-HOST}", id.substr(0, id.find_first_of("/?;:")));
+  StringUtils::Replace(text, "{SKD-ID}", id);
   StringUtils::Replace(text, "{SKD-U}", CURL::Encode(keyUri));
   StringUtils::Replace(text, "{SKD}", keyUri);
 }
@@ -121,6 +153,7 @@ std::optional<FairPlayConfig> FairPlayConfig::FromDrmProperty(const std::string&
     config.wrappers = SplitList(license["wrapper"].asString());
     config.unwrappers = SplitList(license["unwrapper"].asString());
     config.jsonPath = license["unwrapper_params"]["path_data"].asString();
+    config.contentId = license["content_id"].asString();
 
     if (config.licenseUrl.empty() || (config.certificate.empty() && config.certificateUrl.empty()))
     {
@@ -150,15 +183,31 @@ bool FairPlayConfig::LoadCertificate()
   return true;
 }
 
+std::string FairPlayConfig::ContentId(const std::string& keyUri) const
+{
+  std::string id = contentId.empty() ? "{SKD-ID}" : contentId;
+  ReplaceKeyUriPlaceholders(id, keyUri);
+  return id;
+}
+
 bool FairPlayConfig::RequestLicense(const std::string& spc,
                                     const std::string& keyUri,
                                     std::string& ckc) const
 {
-  std::string url = licenseUrl;
-  ReplacePlaceholders(url, spc, keyUri);
+  // The key request is replaced last, it is binary and must not be scanned.
+  const std::string id = ContentId(keyUri);
+  const auto expand = [&](std::string text)
+  {
+    ReplaceKeyUriPlaceholders(text, keyUri);
+    StringUtils::Replace(text, "{CONTENT-ID}", id);
+    StringUtils::Replace(text, "{CHA-B64U}", CURL::Encode(Base64::Encode(spc)));
+    StringUtils::Replace(text, "{CHA-B64}", Base64::Encode(spc));
+    StringUtils::Replace(text, "{CHA-RAW}", spc);
+    return text;
+  };
 
-  std::string body = requestData.empty() ? "{CHA-RAW}" : requestData;
-  ReplacePlaceholders(body, spc, keyUri);
+  const std::string url = expand(licenseUrl);
+  std::string body = expand(requestData.empty() ? "{CHA-RAW}" : requestData);
   for (const std::string& wrapper : wrappers)
   {
     if (wrapper == "base64")

@@ -39,6 +39,8 @@ struct FairPlayConfig
   std::vector<std::string> unwrappers;
   //! Path of the CKC in a JSON response, e.g. "result/keys/0/ckc"
   std::string jsonPath;
+  //! Content identifier template. Empty uses the key URI without its scheme.
+  std::string contentId;
 
   static std::optional<FairPlayConfig> FromItem(const CFileItem& item);
   static std::optional<FairPlayConfig> FromDrmProperty(const std::string& json);
@@ -47,10 +49,19 @@ struct FairPlayConfig
    * \brief Exchange a server playback context (SPC) for a content key context (CKC).
    *
    * The license URL and the request body template may use the placeholders
-   * {CHA-RAW}, {CHA-B64} and {CHA-B64U} for the SPC, and {SKD} and {SKD-U} for
-   * the key URI of the playlist (the -U forms are URL encoded).
+   * {CHA-RAW}, {CHA-B64} and {CHA-B64U} for the SPC (-U is URL encoded),
+   * {CONTENT-ID}, and the key URI placeholders described at ContentId().
    */
   bool RequestLicense(const std::string& spc, const std::string& keyUri, std::string& ckc) const;
+
+  /*!
+   * \brief Get the content identifier for the key request of a key URI.
+   *
+   * The template may use {SKD} for the key URI, {SKD-U} for it URL encoded,
+   * {SKD-ID} for it without the scheme, {SKD-HOST} for its host and
+   * {SKD-PARAM:name} for a query parameter.
+   */
+  std::string ContentId(const std::string& keyUri) const;
 
   /*!
    * \brief Get the application certificate, downloading it if needed.

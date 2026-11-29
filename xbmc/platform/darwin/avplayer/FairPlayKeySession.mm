@@ -14,8 +14,6 @@
 
 namespace
 {
-NSString* const SKD_SCHEME = @"skd://";
-
 std::string Describe(NSError* error)
 {
   return error ? std::string(error.localizedDescription.UTF8String) : "unknown error";
@@ -82,15 +80,14 @@ NSError* MakeError(NSString* description)
     return;
   }
 
-  NSString* contentId = [identifier hasPrefix:SKD_SCHEME]
-                            ? [identifier substringFromIndex:SKD_SCHEME.length]
-                            : identifier;
+  const std::string contentId = m_config.ContentId(identifier.UTF8String);
   NSData* certificate = [NSData dataWithBytes:m_config.certificate.data()
                                        length:m_config.certificate.size()];
 
   [keyRequest
       makeStreamingContentKeyRequestDataForApp:certificate
-                             contentIdentifier:[contentId dataUsingEncoding:NSUTF8StringEncoding]
+                             contentIdentifier:[NSData dataWithBytes:contentId.data()
+                                                              length:contentId.size()]
                                        options:nil
                              completionHandler:^(NSData* spc, NSError* error) {
                                if (!spc)
