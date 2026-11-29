@@ -116,3 +116,12 @@ The `fairplay` and `hls` request values and the `licenseUrl` / `certificateUrl`
 response keys are guesses based on the Widevine request. The patch logs the
 playback response so the real names can be read from `kodi.log`. That log line
 contains session specific URLs, so do not share the log unredacted.
+
+## Disney+ add-on patch
+
+`slyguy.disney.plus-0.20.33-fairplay.patch` does the same for Matt Huisman's
+Disney+ add-on, which already plays HLS. The service's public SDK config lists
+`fairPlayLicense`, `fairPlayLinearLicense` and `fairPlayCertificate` endpoints,
+and the patch uses those. The playback scenario name `cbcs-high` is a guess by
+analogy with `ctr-high`, and the license request and response formats are
+unknown. Untested.

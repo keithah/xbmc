@@ -1,0 +1,72 @@
+diff -ru a/resources/lib/api.py b/resources/lib/api.py
+--- a/resources/lib/api.py	2026-11-29 10:45:37.652327112 +0000
++++ b/resources/lib/api.py	2026-11-29 10:45:37.663633947 +0000
+@@ -513,7 +513,7 @@
+         self._check_errors(data)
+         return not any([x['error'] is not None for x in data])
+ 
+-    def playback(self, resource_id, wv_secure=False):
++    def playback(self, resource_id, wv_secure=False, fairplay=False):
+         self._set_token()
+         headers = {'accept': 'application/vnd.media-service+json', 'authorization': userdata.get('access_token'), 'x-dss-feature-filtering': 'true'}
+ 
+@@ -563,6 +563,9 @@
+             payload['playback']['attributes']['resolution'] = {'max': ['1280x720']}
+ 
+         scenario = 'ctr-high' if wv_secure else 'ctr-regular'
++        if fairplay:
++            # Assumed name, by analogy with the ctr scenarios
++            scenario = 'cbcs-high'
+         endpoint = self._endpoint(self.get_config()['services']['media']['client']['endpoints']['mediaPayload']['href'].format(scenario=scenario))
+         playback_data = self._session.post(endpoint, headers=headers, json=payload).json()
+         self._check_errors(playback_data)
+diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
+--- a/resources/lib/plugin.py	2026-11-29 10:45:37.652341461 +0000
++++ b/resources/lib/plugin.py	2026-11-29 10:45:37.664720876 +0000
+@@ -3,7 +3,9 @@
+ from base64 import b64decode
+ 
+ import arrow
++from kodi_six import xbmc
+ from slyguy import plugin, gui, userdata, signals, inputstream, monitor
++from slyguy.util import get_url_headers
+ from slyguy.exceptions import PluginError
+ from slyguy.constants import KODI_VERSION, NO_RESUME_TAG, ROUTE_RESUME_TAG
+ from slyguy.drm import is_wv_secure
+@@ -742,7 +744,8 @@
+         wv_secure = is_wv_secure(),
+         license_headers = _license_headers(),
+     )
+-    if not ia.check() or not inputstream.require_version(ver_required):
++    fairplay = any(xbmc.getCondVisibility('System.Platform.{}'.format(x)) for x in ('OSX', 'IOS', 'TVOS'))
++    if not fairplay and (not ia.check() or not inputstream.require_version(ver_required)):
+         gui.ok(_(_.IA_VER_ERROR, kodi_ver=KODI_VERSION, ver_required=ver_required))
+ 
+     if channel_id:
+@@ -804,7 +807,7 @@
+         if imax != profile['attributes']['playbackSettings']['preferImaxEnhancedVersion']:
+             api.set_imax(imax)
+ 
+-    playback_data = api.playback(resource_id, ia.wv_secure)
++    playback_data = api.playback(resource_id, ia.wv_secure or fairplay, fairplay=fairplay)
+ 
+     # LEGACY RESUME (Remove once legacy browsing removed)
+     if not kwargs.get(ROUTE_RESUME_TAG):
+@@ -829,6 +832,17 @@
+             'original_language': player_experience.get('originalLanguage') or '',
+         },
+     )
++
++    if fairplay:
++        endpoints = api.get_config()['services']['drm']['client']['endpoints']
++        drm = {'com.apple.fps': {'license': {
++            'server_url': endpoints['fairPlayLinearLicense' if is_linear else 'fairPlayLicense']['href'],
++            'server_certificate_url': endpoints['fairPlayCertificate']['href'],
++            'req_headers': get_url_headers(_license_headers()),
++        }}}
++        item.inputstream = None
++        item.use_proxy = False
++        item.properties['inputstream.adaptive.drm'] = json.dumps(drm)
+     # On disney+ , when subs are disabled - it uses FORCED subs for whatever audio language you are in
+     # eg. En Audio -> en--forced. Es audio -> es-forced.
+ 
