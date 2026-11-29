@@ -118,6 +118,24 @@ media. Read from Plex Web 4.163.0's Safari code path (2026-11-29):
 - Not seen: real `Part.license` / `Part.certificate` values, and whether the
   server lists them only for certain platforms.
 
+**Peacock (blocked).** Tested 2026-11-29 with Paco8's `plugin.video.skyott`
+signed in, against `playouts/vod`, `playouts/live` and `play-preview`:
+
+- The Android identity the add-on uses (`MOBILE`/`ANDROID`), and `IOS`, `PC`
+  and `MAC`, get `OVP_00009 No assets found for requested device capabilities`
+  for FairPlay, and for any HLS.
+- A user token for `COMPUTER`/`MACOSX`, `TV`/`TVOS` or `TV`/`APPLETV` finds the
+  FairPlay asset (HLS, ISOBMFF, H264, AAC, the web SDK's `FAIRPLAY_HLS_ISOBMFF`)
+  but gets `OVP_00022 No endpoints returned for asset`. This holds without ad
+  third parties, without the `client` block, with `hdcpEnabled`, with the
+  Apple token sent under Android headers, and on the live endpoint.
+- Requests are signed as the Android app (`NBCU-ANDROID-v3`); the web player
+  signs as `NBCU-WEB-v8`. The endpoint list is most likely withheld because
+  the signing client is not an Apple-capable one.
+- If an Apple-capable client were available, the rest is known from the web
+  SDK: the certificate is `<licence host>/drm/certificate/fairplay.cer`, the
+  licence URL is `protection.licenceAcquisitionUrl`.
+
 **Hulu.** `POST https://play.hulu.com/v6/playlist`; `playback.drm.values`
 accepts `{'type':'FAIRPLAY'}` and `playback.segments.values` accepts
 `{"type":"FMP4","encryption":{"mode":"CBCS","type":"CENC"}}` and an MPEG-TS
