@@ -34,6 +34,16 @@ for pair in (license["req_headers"] ?? "").split(separator: "&") {
 }
 
 final class Delegate: NSObject, AVContentKeySessionDelegate {
+  let licenseURL: URL
+  let certificateURL: URL
+  let headers: [String: String]
+
+  init(licenseURL: URL, certificateURL: URL, headers: [String: String]) {
+    self.licenseURL = licenseURL
+    self.certificateURL = certificateURL
+    self.headers = headers
+  }
+
   func contentKeySession(_ session: AVContentKeySession, didProvide keyRequest: AVContentKeyRequest)
   {
     guard let identifier = keyRequest.identifier as? String,
@@ -51,11 +61,11 @@ final class Delegate: NSObject, AVContentKeySessionDelegate {
         print("RESULT: no SPC: \(String(describing: error))")
         exit(1)
       }
-      var request = URLRequest(url: licenseURL)
+      var request = URLRequest(url: self.licenseURL)
       request.httpMethod = "POST"
       request.httpBody = spc
       request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-      for (name, value) in headers {
+      for (name, value) in self.headers {
         request.setValue(value, forHTTPHeaderField: name)
       }
       URLSession.shared.dataTask(with: request) { data, response, error in
@@ -80,7 +90,7 @@ final class Delegate: NSObject, AVContentKeySessionDelegate {
   }
 }
 
-let delegate = Delegate()
+let delegate = Delegate(licenseURL: licenseURL, certificateURL: certificateURL, headers: headers)
 let session = AVContentKeySession(keySystem: .fairPlayStreaming)
 session.setDelegate(delegate, queue: DispatchQueue(label: "probe"))
 

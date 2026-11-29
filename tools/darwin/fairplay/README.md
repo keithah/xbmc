@@ -108,8 +108,8 @@ it shows whether the build, network and stream are fine on their own.
 ### Things that may go wrong first
 
 - The build: the new sources are uncompiled.
-- FairPlay may refuse to produce a key request in an unsigned or ad-hoc signed
-  build or command line tool, and it does not work in the simulator.
+- FairPlay does not work in the simulator. An ad-hoc signed command line tool
+  on macOS gets a key and plays (`avplayer_probe.swift`).
 - A license server that wraps its response needs an `unwrapper`.
 
 ## Known limits
@@ -131,22 +131,33 @@ pipeline built the same way (display layer, `AVSampleBufferAudioRenderer`,
 `AVSampleBufferRenderSynchronizer`) is the right home for Dolby Vision, Atmos
 passthrough and frame rate matching.
 
-Whether FairPlay can use it is open. `AVSampleBufferAttachContentKey` is public
-API, but WebKit's source says it needs the private
-`com.apple.private.coremedia.allow-fps-attachment` entitlement, and developers
-report "not authorized" errors from it. If that holds, inputstream.adaptive
-cannot hand FairPlay samples to Kodi, and DASH-only services would need their
-segments re-published as HLS for AVPlayer instead.
-
-`attach_probe.swift` tests this. It licenses the Axinom test key and tries the
-attach call:
+FairPlay cannot use it with public means. `samplebuffer_probe.swift` demuxes
+the PBS Axinom stream itself and feeds the still encrypted samples to an
+`AVSampleBufferDisplayLayer`:
 
 ```bash
-swift attach_probe.swift
+swiftc -O samplebuffer_probe.swift -o samplebuffer_probe
+./samplebuffer_probe pbs-axinom-avc.strm
 ```
 
-The sample buffer it uses is a dummy, so a refusal that is not an authorization
-error needs a closer look before drawing a conclusion.
+On macOS 26 with an ad-hoc signed command line tool:
+
+- `CMVideoFormatDescriptionCreateFromBigEndianImageDescriptionData` turns the
+  `encv` sample entry into a protected format description (`qavc`, with the
+  `tenc` box carried over).
+- The license exchange works, and the `AVContentKey` arrives through
+  `AVContentKeyRecipient`'s `contentKeySession:didProvideContentKey:`.
+  `AVContentKeyRequest.contentKey` stays nil.
+- Without an attached key the layer fails with "no content key present"
+  (`--no-attach`), also when the layer itself is added to the key session.
+- `AVSampleBufferAttachContentKey` is refused with
+  `AVErrorApplicationIsNotAuthorized` (-11836, underlying -12161).
+
+Safari's `com.apple.WebKit.GPU.xpc` holds the private
+`com.apple.private.coremedia.allow-fps-attachment` entitlement, which other
+apps cannot get. So inputstream.adaptive cannot hand FairPlay samples to Kodi,
+and protected playback has to go through AVPlayer with an `AVURLAsset`.
+DASH-only services would need their segments re-published as HLS for it.
 
 ## Add-on patches
 
