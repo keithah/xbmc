@@ -158,3 +158,13 @@ Disney+ add-on, which already plays HLS. The service's public SDK config lists
 and the patch uses those. The playback scenario name `cbcs-high` is a guess by
 analogy with `ctr-high`, and the license request and response formats are
 unknown. Untested.
+
+## Paramount+ add-on patch
+
+`slyguy.paramount.plus-0.9.21-fairplay.patch` makes the Paramount+ add-on
+prefer the `HLS_FPS*` assets it already knows about on Apple platforms. The
+service only returns a Widevine license URL, so the FairPlay license and
+certificate URLs are derived from it by guessing Irdeto's usual paths
+(`/streaming/getckc`, `/streaming/getcertificate`). The patch logs the session
+and the chosen asset so the guesses can be corrected; that log output contains
+session tokens. Untested.
