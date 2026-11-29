@@ -2,12 +2,12 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Only Plex and Paramount+ have been tested against a live account** (both play; see the README). "Verified" means the value
+**Plex, Paramount+ and Disney+ have been tested against a live account** (all three play; see the README). Nothing else has. "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
-Plex on Demand and Paramount+, with the patches on this branch, are the only
-add-ons with a working FairPlay path so far.
+Plex on Demand, Paramount+ and Disney+, with the patches on this branch, are
+the only add-ons with a working FairPlay path so far.
 
 ## What a service needs to be playable
 
@@ -24,7 +24,7 @@ add-ons with a working FairPlay path so far.
 | Service | Add-on | Today | Outlook | Biggest unknown |
 | --- | --- | --- | --- | --- |
 | Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | **Plays** with the patch (2026-11-29, see README): DRM titles get a FairPlay HLS part with license and certificate, keys from DRMtoday | None |
-| Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. Scenario, request attributes and the whole license flow are known from the Safari web client | Whether the service honours `cbcs-high` for an Android TV identity |
+| Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | **Plays** with the patch (2026-11-29, see README): `cbcs-high` is honoured for the Android TV identity | None |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | **Plays** with the patch (2026-11-29, see README): `iphone` session token gives FairPlay HLS, Irdeto needs a non-Kodi user agent | None |
 | Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
