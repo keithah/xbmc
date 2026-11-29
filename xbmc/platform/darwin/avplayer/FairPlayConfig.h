@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 class CFileItem;
 
@@ -30,16 +31,26 @@ struct FairPlayConfig
   //! Application certificate (DER). Fetched from certificateUrl when empty.
   std::string certificate;
   std::string certificateUrl;
-  bool base64Request{false};
-  bool base64Response{false};
+  //! Request body template. Empty posts the raw SPC.
+  std::string requestData;
+  //! Encodings applied to the request body, in order: "base64", "urlenc"
+  std::vector<std::string> wrappers;
+  //! Decodings applied to the response, in order: "base64", "json"
+  std::vector<std::string> unwrappers;
+  //! Path of the CKC in a JSON response, e.g. "result/keys/0/ckc"
+  std::string jsonPath;
 
   static std::optional<FairPlayConfig> FromItem(const CFileItem& item);
   static std::optional<FairPlayConfig> FromDrmProperty(const std::string& json);
 
   /*!
    * \brief Exchange a server playback context (SPC) for a content key context (CKC).
+   *
+   * The license URL and the request body template may use the placeholders
+   * {CHA-RAW}, {CHA-B64} and {CHA-B64U} for the SPC, and {SKD} and {SKD-U} for
+   * the key URI of the playlist (the -U forms are URL encoded).
    */
-  bool RequestLicense(const std::string& spc, std::string& ckc) const;
+  bool RequestLicense(const std::string& spc, const std::string& keyUri, std::string& ckc) const;
 
   /*!
    * \brief Get the application certificate, downloading it if needed.

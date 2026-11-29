@@ -105,7 +105,7 @@ NSError* MakeError(NSString* description)
                                std::string ckc;
                                if (!self->m_config.RequestLicense(
                                        std::string(static_cast<const char*>(spc.bytes), spc.length),
-                                       ckc))
+                                       identifier.UTF8String, ckc))
                                {
                                  [keyRequest
                                      processContentKeyResponseError:MakeError(
