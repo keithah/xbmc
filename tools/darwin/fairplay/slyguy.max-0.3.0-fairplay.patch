@@ -1,6 +1,5 @@
-diff -ru a/resources/lib/api.py b/resources/lib/api.py
---- a/resources/lib/api.py	2026-11-29 10:42:52.605761208 +0000
-+++ b/resources/lib/api.py	2026-11-29 10:42:52.631910615 +0000
+--- a/resources/lib/api.py	2026-11-17 20:37:56
++++ b/resources/lib/api.py	2026-11-29 11:53:44
 @@ -277,7 +277,7 @@
          self._check_errors(data)
          return self._process_data(data)[0]['edit']['id']
@@ -10,26 +9,41 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
          payload = {
              'appBundle': 'com.wbd.stream',
              'applicationSessionId': self._device_id(),
-@@ -371,6 +371,10 @@
+@@ -371,7 +371,15 @@
              }
          }
  
+-        data = self._session.post(self._endpoint('/playback-orchestrator/any/playback-orchestrator/v1/playbackInfo'), json=payload).json()
++        headers = {}
 +        if fairplay:
 +            payload['capabilities']['contentProtection']['contentDecryptionModules'] = [{'drmKeySystem': 'fairplay'}]
 +            payload['capabilities']['manifests']['formats'] = {'hls': {}}
++            # The service answers FairPlay HLS only to an Apple client; as Android TV
++            # (or Apple TV) it returns Widevine DASH whatever is asked for.
++            headers['x-disco-client'] = 'IOS:17:{}:{}'.format(SITE_ID, self._app_version())
 +
-         data = self._session.post(self._endpoint('/playback-orchestrator/any/playback-orchestrator/v1/playbackInfo'), json=payload).json()
++        data = self._session.post(self._endpoint('/playback-orchestrator/any/playback-orchestrator/v1/playbackInfo'), json=payload, headers=headers).json()
          self._check_errors(data)
          return data
-diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
---- a/resources/lib/plugin.py	2026-11-29 10:42:52.605777508 +0000
-+++ b/resources/lib/plugin.py	2026-11-29 10:42:52.632094416 +0000
-@@ -1,3 +1,4 @@
+ 
+--- a/resources/lib/plugin.py	2026-11-17 20:37:56
++++ b/resources/lib/plugin.py	2026-11-29 11:53:54
+@@ -1,3 +1,5 @@
 +import json
++from base64 import b64encode
  import re
  from xml.dom.minidom import parseString
  
-@@ -474,11 +475,32 @@
+@@ -5,7 +7,7 @@
+ from slyguy import plugin, gui, userdata, signals, inputstream, log, mem_cache
+ from slyguy.constants import MIDDLEWARE_PLUGIN
+ from slyguy.drm import is_wv_secure
+-from slyguy.util import replace_kids
++from slyguy.util import replace_kids, get_url_headers
+ 
+ from .api import API
+ from .constants import L3_MAX_HEIGHT
+@@ -474,10 +476,37 @@
          f.write(root.toprettyxml(encoding='utf-8'))
  
  
@@ -37,11 +51,17 @@ diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
 +    data = api.play(edit_id, fairplay=True)
 +    log.info('FairPlay playback info: manifest={} drm={}'.format(data.get('manifest'), data.get('drm')))
 +
-+    # Key names are assumed from the Widevine response
++    # As the HBO Max web player does it: the licence request is JSON with the key id
++    # (the host part of the skd:// key URI) and the base64 SPC; the answer is JSON
++    # with the base64 CKC.
 +    scheme = data['drm']['schemes']['fairplay']
 +    drm = {'com.apple.fps': {'license': {
 +        'server_url': scheme['licenseUrl'],
 +        'server_certificate_url': scheme['certificateUrl'],
++        'req_headers': get_url_headers({'Content-Type': 'application/json'}),
++        'req_data': b64encode(b'{"assetId":"{SKD-HOST}","spc":"{CHA-B64}"}').decode('ascii'),
++        'unwrapper': 'json,base64',
++        'unwrapper_params': {'path_data': 'ckc'},
 +    }}}
 +
 +    return plugin.Item(
@@ -55,10 +75,9 @@ diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
  def play(id=None, edit_id=None, **kwargs):
      if id:
          edit_id = api.get_edit_id(id)
- 
++
 +    if any(xbmc.getCondVisibility('System.Platform.{}'.format(x)) for x in ('OSX', 'IOS', 'TVOS')):
 +        return _play_fairplay(edit_id)
-+
+ 
      data = api.play(edit_id)
      item = plugin.Item(
-         path = data['manifest']['url'],

@@ -164,8 +164,8 @@ DASH-only services would need their segments re-published as HLS for it.
 ## Add-on patches
 
 `SERVICES.md` has the survey of streaming services these come from. The Plex,
-Paramount+, Disney+ and Apple TV+ patches have been played through Kodi
-(below); the Max one is untested. All
+Paramount+, Disney+, Apple TV+ and HBO Max patches have all been played
+through Kodi (below). All
 switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
@@ -177,7 +177,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config. Confirmed, see below | Nothing left |
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | Session token for the `iphone` platform gives a FairPlay HLS stream (`fp_*_hls`) and the Irdeto `getckc` license; certificate URL, request body and content id from the web player. Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate and sends Safari's user agent with the license request. Confirmed, see below | Nothing left |
 | `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand and live, see below | Nothing left |
-| `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
+| `slyguy.max-0.3.0-fairplay.patch` | FairPlay HLS is only returned to an Apple client (`x-disco-client: IOS:...`); licence request `{"assetId": <key id>, "spc": <base64>}` as JSON, answer `{"ckc": <base64>}`, read from the hbomax.com web player. Confirmed, see below | Nothing left |
 
 ### Plex on Demand, played through Kodi
 
@@ -232,4 +232,21 @@ add-on's Widevine path is limited to standard definition). Three key requests
   at 3840x2160 with 5.1 audio. Its keys (`skd://linear/...`, one per tier:
   `HD_H`, `AUDIO`, `FOUR_K_H`) are answered by `streaming-key-delivery` with
   the event's `service-id` and `reference-id` parameters.
+
+### HBO Max, played through Kodi
+
+On 2026-11-29, same setup, add-on 0.3.0 with the patch, a signed-in account:
+Abbott Elementary and The Magic Faraway Tree play at 1920x1080 with 5.1
+(EC-3) audio.
+
+- `playbackInfo` returns FairPlay HLS only for the `IOS` and `TVOS` client
+  names in `x-disco-client`. The add-on's `ANDROIDTV`, and `APPLETV`,
+  `MACOS`, `SAFARI` and `IPAD`, get Widevine DASH whatever DRM is asked for.
+- The licence server (`drm-proxy/.../license/fps/key`) wants JSON with the
+  key id, the host part of the `skd://<key id>/2` URI; raw, base64 and form
+  bodies get HTTP 400.
+- Both titles top out at 1080p SDR, also on the add-on's own Widevine path
+  and with the web player's full capability block (`videoQuality: best`,
+  4K HDR video sink), so the limit is the account's plan or the title, not
+  FairPlay.
 
