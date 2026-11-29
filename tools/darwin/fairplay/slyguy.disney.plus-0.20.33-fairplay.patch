@@ -1,6 +1,6 @@
 diff -ru a/resources/lib/api.py b/resources/lib/api.py
 --- a/resources/lib/api.py	2026-11-29 10:45:37.652327112 +0000
-+++ b/resources/lib/api.py	2026-11-29 10:45:37.663633947 +0000
++++ b/resources/lib/api.py	2026-11-29 11:11:21.121427910 +0000
 @@ -513,7 +513,7 @@
          self._check_errors(data)
          return not any([x['error'] is not None for x in data])
@@ -10,19 +10,24 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
          self._set_token()
          headers = {'accept': 'application/vnd.media-service+json', 'authorization': userdata.get('access_token'), 'x-dss-feature-filtering': 'true'}
  
-@@ -563,6 +563,9 @@
+@@ -563,6 +563,14 @@
              payload['playback']['attributes']['resolution'] = {'max': ['1280x720']}
  
          scenario = 'ctr-high' if wv_secure else 'ctr-regular'
 +        if fairplay:
-+            # Seen in third party tools; apple-tv-drm-cbcs and handset-drm-cbcs are alternatives
-+            scenario = 'tv-drm-cbcs'
++            # What the web client sends from Safari
++            scenario = 'cbcs-high'
++            payload['playback']['attributes'].update({
++                'encryption': ['cbcs'],
++                'videoSegmentTypes': ['FMP4'],
++                'supportsPlaylistFiltering': True,
++            })
          endpoint = self._endpoint(self.get_config()['services']['media']['client']['endpoints']['mediaPayload']['href'].format(scenario=scenario))
          playback_data = self._session.post(endpoint, headers=headers, json=payload).json()
          self._check_errors(playback_data)
 diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
 --- a/resources/lib/plugin.py	2026-11-29 10:45:37.652341461 +0000
-+++ b/resources/lib/plugin.py	2026-11-29 10:45:37.664720876 +0000
++++ b/resources/lib/plugin.py	2026-11-29 11:11:21.122022111 +0000
 @@ -3,7 +3,9 @@
  from base64 import b64decode
  
@@ -52,17 +57,24 @@ diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
  
      # LEGACY RESUME (Remove once legacy browsing removed)
      if not kwargs.get(ROUTE_RESUME_TAG):
-@@ -829,6 +832,17 @@
+@@ -829,6 +832,24 @@
              'original_language': player_experience.get('originalLanguage') or '',
          },
      )
 +
 +    if fairplay:
 +        endpoints = api.get_config()['services']['drm']['client']['endpoints']
++        license_headers = {
++            'Authorization': _license_headers()['Authorization'],
++            'Accept': 'application/octet-stream',
++        }
++        rights = playback_data['stream'].get('playbackRights', {}).get('playbackRightsContext')
++        if rights:
++            license_headers['X-PLAYBACK-RIGHTS-AUTHORIZATION'] = rights
 +        drm = {'com.apple.fps': {'license': {
 +            'server_url': endpoints['fairPlayLinearLicense' if is_linear else 'fairPlayLicense']['href'],
 +            'server_certificate_url': endpoints['fairPlayCertificate']['href'],
-+            'req_headers': get_url_headers(_license_headers()),
++            'req_headers': get_url_headers(license_headers),
 +        }}}
 +        item.inputstream = None
 +        item.use_proxy = False

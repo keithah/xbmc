@@ -23,7 +23,7 @@ No Kodi add-on has a working FairPlay path today.
 | Service | Add-on | Today | Outlook | Biggest unknown |
 | --- | --- | --- | --- | --- |
 | Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue lists a FairPlay HLS part for DRM titles and the license flow is known from Plex Web | Whether the metadata carries the license and certificate for the add-on's client identity |
-| Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. FairPlay license and certificate endpoints are in the public SDK config; raw SPC in, raw CKC out, Bearer auth (verified) | Which `cbcs` scenario the service accepts for an Android TV identity |
+| Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. Scenario, request attributes and the whole license flow are known from the Safari web client | Whether the service honours `cbcs-high` for an Android TV identity |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Good. `HLS_FPS*` asset types are already requested and the whole license flow is known from the web player | Whether the `desktop` session token is accepted for FairPlay |
 | Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
@@ -51,15 +51,28 @@ and others).
 
 ## Details worth keeping
 
-**Disney+.** From the public SDK config
-(`client-sdk-configs.bamgrid.com/bam-sdk/v7.0/disney-svod-3d9324fc/android/v19.0.0/google/tv/prod.json`):
-license `POST https://disney.playback.edge.bamgrid.com/fairplay/v1/obtain-license`
-(linear: `/fairplay/v1/channel/obtain-license`) with
-`Content-Type: application/octet-stream` and `Authorization: Bearer`;
-certificate `https://playback-certs.bamgrid.com/static/v1.0/disney/fairplay.cer`.
-Scenario names seen in third-party tools include `tv-drm-cbcs`,
-`apple-tv-drm-cbcs`, `handset-drm-cbcs`, `cbcs-regular`, `browser-cbcs` and
-`restricted-drm-cbcs-sw`. `cbcs-high` was not seen anywhere.
+**Disney+.** Read from the web client's Safari code path and its SDK config
+(`client-sdk-configs.bamgrid.com/bam-sdk/v7.0/disney-svod-3d9324fc/browser/v35.9/macosx/safari/prod.json`,
+2026-11-29):
+
+- Scenario: `{encryption}-{quality}`. The Safari config has
+  `playbackEncryptionDefault: cbcs` and `mediaQualityDefault: high`, giving
+  `cbcs-high`; `cbcs-regular` is the other form. The names seen in
+  third-party tools (`tv-drm-cbcs` and similar) are not in the current client.
+- Request attributes: `"encryption":["cbcs"]`, `"videoSegmentTypes":["FMP4"]`,
+  `"supportsPlaylistFiltering":true`.
+- License: `POST https://disney.playback.edge.bamgrid.com/fairplay/v1/obtain-license`
+  (linear: `/fairplay/v1/channel/obtain-license`), raw SPC, raw CKC,
+  `Authorization: Bearer`, plus `X-PLAYBACK-RIGHTS-AUTHORIZATION` with
+  `stream.playbackRights.playbackRightsContext` from the playback response
+  when present. No capability call.
+- Certificate: `https://playback-certs.bamgrid.com/static/v1.0/disney/fairplay.cer`.
+- Content id: everything after `skd://` (base64 JSON carrying the key id).
+- The Safari client registers as `deviceFamily=browser`,
+  `applicationRuntime=safari`, `deviceProfile=macosx` and sends
+  `X-BAMSDK-Platform: javascript/macosx/safari`. Whether the service ties the
+  scenario to that identity is unknown; the add-on registers as Android TV.
+  The iPad and iPhone Safari configs default to `ctr-regular`.
 
 **Paramount+.** `assetTypes` `HLS_FPS`, `HLS_FPS_HDR`, `HLS_FPS_PRECON` on
 link.theplatform.com. Read from the web player's Safari code path (Avia

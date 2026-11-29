@@ -159,6 +159,6 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | Patch | What is known | What is guessed |
 | --- | --- | --- |
 | `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code | That the metadata lists them for the add-on's client identity |
-| `slyguy.disney.plus-0.20.33-fairplay.patch` | License and certificate endpoints, raw framing, Bearer auth | Scenario `tv-drm-cbcs` being accepted for the add-on's Android TV identity |
+| `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config | That the service honours it for the add-on's Android TV identity |
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types; certificate URL, license URL rule, request body and content id, read from the web player's Safari code | That the add-on's `desktop` session token is accepted for FairPlay |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
