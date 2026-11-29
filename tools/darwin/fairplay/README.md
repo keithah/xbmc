@@ -68,7 +68,8 @@ FairPlay HLS manifest:
 Each `.strm` file carries a public FairPlay test stream with its license
 configuration. Put them in a folder that is a Kodi video source and play them.
 On 2026-11-29 every manifest and certificate URL answered, and the license
-servers were reachable; none has been played through Kodi yet.
+servers were reachable. `avplayer_probe.swift` plays `pbs-axinom-avc.strm` on
+macOS 26 (Apple Silicon); the files have not all been played through Kodi.
 
 | File | Content | Packaging |
 | --- | --- | --- |
@@ -162,15 +163,34 @@ DASH-only services would need their segments re-published as HLS for it.
 
 ## Add-on patches
 
-`SERVICES.md` has the survey of streaming services these come from. All four
-patches are untested, switch to FairPlay only on Apple platforms, and log the
+`SERVICES.md` has the survey of streaming services these come from. The Plex
+patch has been played through Kodi (below); the other three are untested. All
+switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
 the installed add-on directory with `patch -p1 < file.patch`.
 
 | Patch | What is known | What is guessed |
 | --- | --- | --- |
-| `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code | That the metadata lists them for the add-on's client identity |
+| `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code. Confirmed, see below | Nothing left |
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config | That the service honours it for the add-on's Android TV identity |
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types; certificate URL, license URL rule, request body and content id, read from the web player's Safari code | That the add-on's `desktop` session token is accepted for FairPlay |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
+
+### Plex on Demand, played through Kodi
+
+On 2026-11-29, on macOS 26 (Apple Silicon) with this branch, a Plex account
+signed in, and the add-on at 2026.11.24 (the patch applies cleanly):
+
+- Five titles (Jesse Stone: Stone Cold, Night Passage, Death in Paradise, No
+  Remorse, Innocents Lost) list an HLS part with `drm=fairplay` and a
+  `license` and `certificate`, go to `CAVPlayerDarwin`, get a DRMtoday key
+  (`skd://drmtoday?assetId=...`) and play, with the OSD and dialogs drawn over
+  the picture. Output was not obscured by content protection.
+- Free ad-supported titles in the same catalogue come as clear streams and
+  stay with VideoPlayer. Nothing in the add-on's lists says which titles are
+  protected; the log line `FairPlay part:` does.
+- The add-on needs `script.module.requests` and `script.module.skipbuttons`
+  (Breezyslasher's repository) installed first, or its service fails with
+  `No module named 'requests'`.
+

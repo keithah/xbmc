@@ -2,11 +2,12 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Nothing here was tested against a live account.** "Verified" means the value
+**Only Plex has been tested against a live account** (it plays; see the README). "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
-No Kodi add-on has a working FairPlay path today.
+Plex on Demand, with the patch on this branch, is the only add-on with a
+working FairPlay path so far.
 
 ## What a service needs to be playable
 
@@ -22,7 +23,7 @@ No Kodi add-on has a working FairPlay path today.
 
 | Service | Add-on | Today | Outlook | Biggest unknown |
 | --- | --- | --- | --- | --- |
-| Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue lists a FairPlay HLS part for DRM titles and the license flow is known from Plex Web | Whether the metadata carries the license and certificate for the add-on's client identity |
+| Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | **Plays** with the patch (2026-11-29, see README): DRM titles get a FairPlay HLS part with license and certificate, keys from DRMtoday | None |
 | Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. Scenario, request attributes and the whole license flow are known from the Safari web client | Whether the service honours `cbcs-high` for an Android TV identity |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Good. `HLS_FPS*` asset types are already requested and the whole license flow is known from the web player | Whether the `desktop` session token is accepted for FairPlay |
