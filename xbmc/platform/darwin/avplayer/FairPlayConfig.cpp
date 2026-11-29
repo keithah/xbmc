@@ -17,6 +17,8 @@
 #include "utils/Variant.h"
 #include "utils/log.h"
 
+#include <algorithm>
+
 #include <cstdlib>
 #include <string_view>
 
@@ -223,8 +225,14 @@ bool FairPlayConfig::RequestLicense(const std::string& spc,
   for (const auto& [name, value] : licenseHeaders)
     curl.SetRequestHeader(name, value);
 
+  // With a JSON response, keep the body of an HTTP error: it lacks the configured path, so the
+  // request still fails, and the logged start of it usually names the reason.
+  CURL target(url);
+  if (std::find(unwrappers.begin(), unwrappers.end(), "json") != unwrappers.end())
+    target.SetProtocolOption("failonerror", "false");
+
   std::string response;
-  if (!curl.Post(url, body, response) || response.empty())
+  if (!curl.Post(target.Get(), body, response) || response.empty())
   {
     CLog::Log(LOGERROR, "FairPlayConfig: license request failed");
     return false;
