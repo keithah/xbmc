@@ -1,6 +1,5 @@
-diff -ru a/resources/lib/api.py b/resources/lib/api.py
---- a/resources/lib/api.py	2026-11-29 10:54:46.832762816 +0000
-+++ b/resources/lib/api.py	2026-11-29 10:54:46.846628506 +0000
+--- a/resources/lib/api.py	2026-10-29 21:12:56
++++ b/resources/lib/api.py	2026-11-29 10:37:27
 @@ -334,9 +334,11 @@
              return False
          return resp.status_code in (404, 410)
@@ -29,7 +28,7 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
          self._refresh_token()
  
          params = {
-@@ -419,10 +422,17 @@
+@@ -419,9 +422,24 @@
          url = self._config.get_link_platform_url(video_id)
          if url:
              try:
@@ -37,20 +36,26 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
 +                link = self._play_link_platform(url, session, fairplay)
              except Exception as e:
                  log.warning('link.theplatform.com failed ({}). using streamingUrl fallback'.format(e))
- 
-+        if fairplay:
-+            log.info('FairPlay session: {}'.format(session))
-+            log.info('FairPlay asset: {}'.format(link))
-+            if not link:
-+                raise APIError('No FairPlay HLS asset found')
-+            return link
 +
++        if fairplay:
++            log.info('FairPlay asset: {}'.format(link and link.get('url')))
++            if link:
++                return link
++            # The session token for the iphone platform carries a FairPlay HLS stream
++            # (fp_*_hls) and the Irdeto getckc license URL. desktop gives Widevine DASH,
++            # appletv/tvos/ios are refused.
++            fp = self._session.get('/v3.1/iphone/irdeto-control/session-token.json', params=self._params(params)).json()
++            stream = fp.get('streamingUrl') or ''
++            log.info('FairPlay stream: {} license: {}'.format(stream, (fp.get('url') or '').split('?')[0]))
++            if '.m3u8' not in stream.lower() or not fp.get('ls_session'):
++                raise APIError('No FairPlay HLS asset found')
++            return {'url': stream, 'type': 'HLS', 'license_url': fp.get('url'),
++                    'license_token': fp['ls_session'], 'live': False}
+ 
          # live assets come from the api. link.theplatform is only trusted for live when the api has nothing
          if link and (not link['live'] or not session.get('streamingUrl')):
-             return link
-diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
---- a/resources/lib/plugin.py	2026-11-29 10:54:46.832780031 +0000
-+++ b/resources/lib/plugin.py	2026-11-29 11:09:51.408516560 +0000
+--- a/resources/lib/plugin.py	2026-10-29 21:12:56
++++ b/resources/lib/plugin.py	2026-11-29 10:37:27
 @@ -1,9 +1,13 @@
 +import json
  import time
@@ -65,21 +70,30 @@ diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
  from slyguy import monitor, plugin, gui, userdata, signals, inputstream
  from slyguy.exceptions import PluginError
  from slyguy.drm import is_wv_secure
-@@ -682,7 +686,33 @@
+@@ -682,7 +686,42 @@
  def play(video_id, **kwargs):
      return _play(video_id, **kwargs)
  
++SAFARI_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
++
++
 +def _play_fairplay(video_id):
 +    data = api.play(video_id, fairplay=True)
 +
 +    # As the Paramount+ web player does it on Safari: the license URL is the
 +    # key URI of the playlist with https, the content id its ContentId parameter.
++    # Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate
++    # itself and the license request carries the Safari user agent.
++    from slyguy.session import Session
++    cert = Session().get('https://cbsi.live.ott.irdeto.com/licenseServer/streaming/v1/cbsi/getcertificate?applicationId=cbsi', headers={'User-Agent': SAFARI_UA})
++    cert.raise_for_status()
 +    drm = {'com.apple.fps': {'license': {
 +        'server_url': 'https://{SKD-ID}',
-+        'server_certificate_url': 'https://cbsi.live.ott.irdeto.com/licenseServer/streaming/v1/cbsi/getcertificate?applicationId=cbsi',
++        'server_certificate': b64encode(cert.content).decode('ascii'),
 +        'req_headers': get_url_headers({
 +            'Authorization': 'Bearer {}'.format(data['license_token']),
 +            'Content-Type': 'application/x-www-form-urlencoded',
++            'User-Agent': SAFARI_UA,
 +        }),
 +        'req_data': b64encode(b'spc={CHA-B64U}&{CONTENT-ID}').decode('ascii'),
 +        'content_id': '{SKD-PARAM:ContentId}',

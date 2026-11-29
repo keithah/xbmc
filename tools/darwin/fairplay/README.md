@@ -164,7 +164,8 @@ DASH-only services would need their segments re-published as HLS for it.
 ## Add-on patches
 
 `SERVICES.md` has the survey of streaming services these come from. The Plex
-patch has been played through Kodi (below); the other three are untested. All
+and Paramount+ patches have been played through Kodi (below); the Disney+ and
+Max ones are untested. All
 switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
@@ -174,7 +175,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | --- | --- | --- |
 | `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code. Confirmed, see below | Nothing left |
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config | That the service honours it for the add-on's Android TV identity |
-| `slyguy.paramount.plus-0.9.21-fairplay.patch` | `HLS_FPS*` asset types; certificate URL, license URL rule, request body and content id, read from the web player's Safari code | That the add-on's `desktop` session token is accepted for FairPlay |
+| `slyguy.paramount.plus-0.9.21-fairplay.patch` | Session token for the `iphone` platform gives a FairPlay HLS stream (`fp_*_hls`) and the Irdeto `getckc` license; certificate URL, request body and content id from the web player. Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate and sends Safari's user agent with the license request. Confirmed, see below | Nothing left |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
 
 ### Plex on Demand, played through Kodi
@@ -193,4 +194,18 @@ signed in, and the add-on at 2026.11.24 (the patch applies cleanly):
 - The add-on needs `script.module.requests` and `script.module.skipbuttons`
   (Breezyslasher's repository) installed first, or its service fails with
   `No module named 'requests'`.
+
+### Paramount+, played through Kodi
+
+On 2026-11-29, same setup, add-on 0.9.21 with the patch, a signed-in account:
+
+- link.theplatform.com answers 404 for every asset type of these titles (the
+  streams are under `intl_vms`), so only the API session token is left. For
+  the `desktop` platform it gives Widevine DASH (`*_cenc_dash/stream.mpd`);
+  for `iphone` it gives FairPlay HLS (`*_fp_precon_hls/master.m3u8`) with the
+  license at `cbsi.live.ott.irdeto.com/streaming/getckc`. `appletv`, `tvos`
+  and `ios` are refused.
+- `cbsi.live.ott.irdeto.com` answers 403 to Kodi's user agent for both the
+  certificate and the license, and 200 to Safari's or none.
+- With both, the key is delivered and the title plays.
 

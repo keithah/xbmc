@@ -2,12 +2,12 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Only Plex has been tested against a live account** (it plays; see the README). "Verified" means the value
+**Only Plex and Paramount+ have been tested against a live account** (both play; see the README). "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
-Plex on Demand, with the patch on this branch, is the only add-on with a
-working FairPlay path so far.
+Plex on Demand and Paramount+, with the patches on this branch, are the only
+add-ons with a working FairPlay path so far.
 
 ## What a service needs to be playable
 
@@ -26,7 +26,7 @@ working FairPlay path so far.
 | Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | **Plays** with the patch (2026-11-29, see README): DRM titles get a FairPlay HLS part with license and certificate, keys from DRMtoday | None |
 | Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. Scenario, request attributes and the whole license flow are known from the Safari web client | Whether the service honours `cbcs-high` for an Android TV identity |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
-| Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Good. `HLS_FPS*` asset types are already requested and the whole license flow is known from the web player | Whether the `desktop` session token is accepted for FairPlay |
+| Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | **Plays** with the patch (2026-11-29, see README): `iphone` session token gives FairPlay HLS, Irdeto needs a non-Kodi user agent | None |
 | Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
 | HBO Max / discovery+ | SlyGuy `slyguy.max`, `slyguy.discovery.plus` | Widevine DASH | Plausible. Request names `widevine` and `dash` explicitly | FairPlay and HLS values, response field names: not found anywhere |
 | Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | Plausible. A third-party client shows `{'type':'FAIRPLAY'}` and CBCS segment types are accepted | HLS manifest type value, Apple device id, license framing |
