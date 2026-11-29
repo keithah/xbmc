@@ -164,8 +164,8 @@ DASH-only services would need their segments re-published as HLS for it.
 ## Add-on patches
 
 `SERVICES.md` has the survey of streaming services these come from. The Plex,
-Paramount+ and Disney+ patches have been played through Kodi (below); the Max
-one is untested. All
+Paramount+, Disney+ and Apple TV+ patches have been played through Kodi
+(below); the Max one is untested. All
 switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
@@ -176,6 +176,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `plugin.video.plexondemand-2026.11.20.12-fairplay.patch` | Free service. License and certificate URLs come from the stream's metadata, raw request and response, read from Plex Web's Safari code. Confirmed, see below | Nothing left |
 | `slyguy.disney.plus-0.20.33-fairplay.patch` | Scenario `cbcs-high`, request attributes, license and certificate endpoints, raw framing and headers, read from the web client's Safari code and config. Confirmed, see below | Nothing left |
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | Session token for the `iphone` platform gives a FairPlay HLS stream (`fp_*_hls`) and the Irdeto `getckc` license; certificate URL, request body and content id from the web player. Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate and sends Safari's user agent with the license request. Confirmed, see below | Nothing left |
+| `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand, see below | Live events (F1) fail on the manifest |
 | `slyguy.max-0.3.0-fairplay.patch` | Request shape | `fairplay` and `hls` values, `licenseUrl` / `certificateUrl` response keys |
 
 ### Plex on Demand, played through Kodi
@@ -216,4 +217,17 @@ signed-in account: the playback request goes to `/v7/playback/cbcs-high` with
 the add-on's Android TV identity, the item goes to `CAVPlayerDarwin`, and the
 two key requests (`skd://` with a base64 JSON key id) are answered by
 `fairplay/v1/obtain-license`. The title plays.
+
+### Apple TV+, played through Kodi
+
+On 2026-11-29, same setup, add-on 2026.11.19 with the patch, a signed-in
+account: Way of the Warrior Kid plays at 3840x1600 with 5.1 audio (the
+add-on's Widevine path is limited to standard definition). Three key requests
+(`skd://itunes.apple.com/...`) are answered by `fpsRequest`.
+
+- The manifest URL carries a signed token, so the player hands it to AVPlayer
+  exactly as the add-on gave it; rebuilding it through `CURL` re-encoded the
+  query and the manifest request failed with HTTP 400.
+- A live F1 race still fails with HTTP 400 on the manifest from
+  `linear.tv.apple.com`. Not looked into yet.
 

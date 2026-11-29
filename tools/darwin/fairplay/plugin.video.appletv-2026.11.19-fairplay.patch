@@ -1,0 +1,124 @@
+--- a/default.py	2026-11-29 10:46:10
++++ b/default.py	2026-11-29 11:02:51
+@@ -1,5 +1,6 @@
+ """Apple TV addon entry point and router."""
+ 
++import base64
+ import json
+ import sys
+ from urllib.parse import urlencode, parse_qsl, quote
+@@ -962,7 +963,8 @@
+         xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+         return
+ 
+-    kodiutils.notify(L("sd_notice"))
++    if not _uses_fairplay(playback):
++        kodiutils.notify(L("sd_notice"))
+     write_report_context(playback, content_id=item_id, item_type=item_type)
+     play_item = build_isa_listitem(playback)
+     if is_live:
+@@ -1177,12 +1179,70 @@
+         kodiutils.ok_dialog(L("follow_failed"))
+ 
+ 
++def _apple_platform():
++    return any(xbmc.getCondVisibility("System.Platform.%s" % p)
++               for p in ("OSX", "IOS", "TVOS"))
++
++
++def _uses_fairplay(playback):
++    fp = playback.get("fairplay") or {}
++    return bool(_apple_platform() and playback.get("encrypted", True)
++                and fp.get("key_server") and fp.get("cert_url"))
++
++
++def build_fairplay_listitem(playback):
++    """Play the title with FairPlay through Kodi's AVPlayer core.
++
++    As Apple's web player does it on Safari: the original manifest, the
++    certificate from fpsCertificateUrl, and the SPC wrapped in the same
++    streaming-request envelope, sent to fpsKeyServerUrl. The licence comes
++    back base64 encoded at streaming-response/streaming-keys/0/license.
++    """
++    fp = playback["fairplay"]
++    key = {"challenge": "{CHA-B64}", "uri": "{SKD}", "key-system": "com.apple.fps",
++           "lease-action": "start", "id": 1}
++    key.update(fp.get("key_params") or {})
++    body = json.dumps({"streaming-request": {"version": 1, "streaming-keys": [key]}})
++    headers = {
++        "Content-Type": "application/json",
++        "Accept": "application/json",
++        "Origin": "https://tv.apple.com",
++        "Referer": "https://tv.apple.com/",
++        "authorization": "Bearer " + fp.get("bearer", ""),
++        "x-apple-music-user-token": fp.get("media_user_token", ""),
++    }
++    drm = {"com.apple.fps": {"license": {
++        "server_url": fp["key_server"],
++        "server_certificate_url": fp["cert_url"],
++        "req_headers": "&".join("%s=%s" % (k, quote(str(v), safe="")) for k, v in headers.items()),
++        "req_data": base64.b64encode(body.encode("utf-8")).decode("ascii"),
++        "unwrapper": "json,base64",
++        "unwrapper_params": {"path_data": "streaming-response/streaming-keys/0/license"},
++    }}}
++    item = xbmcgui.ListItem(path=fp["manifest"])
++    item.setMimeType("application/vnd.apple.mpegurl")
++    item.setContentLookup(False)
++    stream_headers = playback.get("stream_headers") or {}
++    if stream_headers:
++        header_str = "&".join("%s=%s" % (k, quote(str(v), safe="")) for k, v in stream_headers.items())
++        item.setProperty("inputstream.adaptive.manifest_headers", header_str)
++        item.setProperty("inputstream.adaptive.stream_headers", header_str)
++    if playback.get("subtitles"):
++        item.setSubtitles(playback["subtitles"])
++    item.setProperty("inputstream.adaptive.drm", json.dumps(drm))
++    kodiutils.log("FairPlay: key server=%s certificate=%s key params=%s"
++                  % (fp["key_server"], fp["cert_url"], sorted((fp.get("key_params") or {}).keys())))
++    return item
++
++
+ def build_isa_listitem(playback):
+     """Wire an Apple HLS+Widevine stream into InputStream Adaptive.
+ 
+     Widevine key delivery goes through the addon's local licence proxy, which
+     wraps the challenge in Apple's JSON envelope (see lib/license_proxy.py).
+     """
++    if _uses_fairplay(playback):
++        return build_fairplay_listitem(playback)
+     is_helper_ok = ensure_widevine()
+     item = xbmcgui.ListItem(path=playback["manifest"])
+ 
+--- a/lib/api.py	2026-11-29 10:46:10
++++ b/lib/api.py	2026-11-29 10:46:10
+@@ -1752,6 +1752,20 @@
+             "license_url": license_proxy.license_url(),
+             "certificate_b64": self.get_widevine_certificate(
+                 assets.get("widevine_cert_url")),
++            # What an Apple platform needs to play the same title with
++            # FairPlay through AVPlayer instead (see default.py).
++            "fairplay": {
++                "manifest": assets["manifest"],
++                "key_server": assets.get("fps_key_server"),
++                "cert_url": assets.get("fps_cert_url"),
++                "key_params": fps or {
++                    "adamId": assets.get("adam_id", ""),
++                    "svcId": assets.get("svc_id", ""),
++                    "isExternal": bool(assets.get("is_external", True)),
++                },
++                "bearer": bearer or "",
++                "media_user_token": mut or "",
++            },
+             "stream_headers": stream_headers,
+             # WebVTT subtitle tracks fetched to local files (on-demand only),
+             # so Kodi renders them itself where ISA lists but blanks them.
+@@ -1912,6 +1926,10 @@
+             # The Widevine certificate the app uses for a purchase, when named;
+             # the proxy falls back to the default cert otherwise.
+             "widevine_cert_url": assets.get("wideVineCertificateUrl"),
++            # FairPlay, for Apple platforms: the key server and certificate
++            # Apple's web player uses on Safari.
++            "fps_key_server": assets.get("fpsKeyServerUrl"),
++            "fps_cert_url": assets.get("fpsCertificateUrl"),
+             "adam_id": str(assets.get("assetAdamId") or qp.get("adamId") or self._q(hls, "a")),
+             "svc_id": svc_id,
+             # Apple's own list of licence-request key parameters, sent verbatim.

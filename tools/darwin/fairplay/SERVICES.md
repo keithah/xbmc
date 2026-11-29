@@ -2,12 +2,13 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Plex, Paramount+ and Disney+ have been tested against a live account** (all three play; see the README). Nothing else has. "Verified" means the value
+**Plex, Paramount+, Disney+ and Apple TV+ have been tested against a live account** (all four play; see the README). Nothing else has. "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
-Plex on Demand, Paramount+ and Disney+, with the patches on this branch, are
-the only add-ons with a working FairPlay path so far.
+Plex on Demand, Paramount+, Disney+ and Apple TV+ (on-demand), with the
+patches on this branch, are the only add-ons with a working FairPlay path so
+far.
 
 ## What a service needs to be playable
 
@@ -27,7 +28,7 @@ the only add-ons with a working FairPlay path so far.
 | Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | **Plays** with the patch (2026-11-29, see README): `cbcs-high` is honoured for the Android TV identity | None |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | **Plays** with the patch (2026-11-29, see README): `iphone` session token gives FairPlay HLS, Irdeto needs a non-Kodi user agent | None |
-| Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy | Plausible. Same HLS, JSON license envelope at `fpsRequest` | FairPlay key-system value in the envelope, certificate, lease handling |
+| Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy (SD) | **Plays** on-demand in 4K with the patch (2026-11-29, see README); live events not yet | Live events |
 | HBO Max / discovery+ | SlyGuy `slyguy.max`, `slyguy.discovery.plus` | Widevine DASH | Plausible. Request names `widevine` and `dash` explicitly | FairPlay and HLS values, response field names: not found anywhere |
 | Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | Plausible. A third-party client shows `{'type':'FAIRPLAY'}` and CBCS segment types are accepted | HLS manifest type value, Apple device id, license framing |
 | Crunchyroll | smirgol `plugin.video.crunchyroll` | Widevine | Plausible. FairPlay license URL, DRMtoday certificate URL and an iOS play path are known from other clients | Client id tied to device type |
