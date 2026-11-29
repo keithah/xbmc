@@ -22,7 +22,7 @@ No Kodi add-on has a working FairPlay path today.
 
 | Service | Add-on | Today | Outlook | Biggest unknown |
 | --- | --- | --- | --- | --- |
-| Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue already lists a FairPlay HLS part for DRM titles | License and certificate paths for the HLS part |
+| Plex (free on-demand) | Breezyslasher `plugin.video.plexondemand` | Clear HLS, or Widevine DASH | Good. The catalogue lists a FairPlay HLS part for DRM titles and the license flow is known from Plex Web | Whether the metadata carries the license and certificate for the add-on's client identity |
 | Disney+ | SlyGuy `slyguy.disney.plus` | Widevine HLS, `ctr-*` scenarios | Good. FairPlay license and certificate endpoints are in the public SDK config; raw SPC in, raw CKC out, Bearer auth (verified) | Which `cbcs` scenario the service accepts for an Android TV identity |
 | ESPN+ | SlyGuy `slyguy.espn` | Widevine HLS, same platform as Disney+ | As Disney+ | Scenario name; license URLs are hard-coded in the add-on |
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | Good. `HLS_FPS*` asset types are already requested and the whole license flow is known from the web player | Whether the `desktop` session token is accepted for FairPlay |
@@ -89,8 +89,18 @@ Leases must be released when playback stops, which the add-on does in its own
 proxy.
 
 **Plex.** DRM titles list an HLS media whose part is FairPlay next to the DASH
-media. The Widevine license is `POST {vod}/library/parts/<id>-dash/license`
-with header `X-Plex-DRM: widevine`, raw in and out.
+media. Read from Plex Web 4.163.0's Safari code path (2026-11-29):
+
+- The part carries `drm`, `license` and `certificate`. The license URL is
+  `Part.license` on the VOD host; the certificate is fetched from
+  `Part.certificate` with a plain GET and used as is.
+- Plex Web sends `X-Plex-Drm: fairplay` and `X-Plex-Provider-Version: 7.2` on
+  provider requests, and `X-Plex-Drm: <Part.drm>` with the license request
+  (as query parameters; the Widevine flow in the add-on uses headers).
+- Request: raw SPC. Response: raw CKC. Content id: the key URI without
+  `skd://`.
+- Not seen: real `Part.license` / `Part.certificate` values, and whether the
+  server lists them only for certain platforms.
 
 **Hulu.** `POST https://play.hulu.com/v6/playlist`; `playback.drm.values`
 accepts `{'type':'FAIRPLAY'}` and `playback.segments.values` accepts
