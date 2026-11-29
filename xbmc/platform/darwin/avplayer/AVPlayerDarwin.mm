@@ -20,6 +20,7 @@
 #include "messaging/ApplicationMessenger.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
+#include "utils/StringUtils.h"
 #include "utils/log.h"
 
 #include <algorithm>
@@ -433,11 +434,23 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
       headers[name] = value;
   }
 
+  // Playlists and segments go out as Safari, whatever the add-on's own requests use.
   NSMutableDictionary<NSString*, NSString*>* nsHeaders = [NSMutableDictionary dictionary];
   for (const auto& [name, value] : headers)
-    nsHeaders[@(name.c_str())] = @(value.c_str());
+  {
+    if (!StringUtils::EqualsNoCase(name, "User-Agent"))
+      nsHeaders[@(name.c_str())] = @(value.c_str());
+  }
+  nsHeaders[@"User-Agent"] = @(KODI::DARWIN::FAIRPLAY_USER_AGENT);
 
-  NSURL* nsUrl = [NSURL URLWithString:@(url.GetWithoutOptions().c_str())];
+  // The path as the add-on gave it, minus any "|headers" suffix. Rebuilding it through CURL
+  // re-encodes the query, which breaks signed URLs such as Apple TV+'s.
+  std::string path = file.GetDynPath();
+  if (const size_t pipe = path.find('|'); pipe != std::string::npos)
+    path.erase(pipe);
+  NSURL* nsUrl = [NSURL URLWithString:@(path.c_str())];
+  if (!nsUrl)
+    nsUrl = [NSURL URLWithString:@(url.GetWithoutOptions().c_str())];
   if (!nsUrl)
   {
     CLog::Log(LOGERROR, "CAVPlayerDarwin: invalid URL");
@@ -494,6 +507,16 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
     controller.onFailed = ^(NSError* error) {
       CLog::Log(LOGERROR, "CAVPlayerDarwin: playback failed: {}",
                 error ? error.description.UTF8String : "unknown error");
+      // The error itself does not say which request failed; the item's error log does.
+      KODIAVPlayerController* failed = weakController;
+      for (AVPlayerItemErrorLogEvent* event in failed.item.errorLog.events)
+      {
+        NSURLComponents* uri = [NSURLComponents componentsWithString:event.URI ?: @""];
+        uri.query = nil; // may carry tokens
+        CLog::Log(LOGERROR, "CAVPlayerDarwin: request failed: {} {} {} ({})",
+                  event.errorStatusCode, event.errorDomain.UTF8String ?: "",
+                  uri.string.UTF8String ?: "", event.errorComment.UTF8String ?: "");
+      }
       impl->playing = false;
       callback->OnPlayBackError();
     };

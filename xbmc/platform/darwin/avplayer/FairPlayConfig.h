@@ -19,6 +19,18 @@ namespace KODI::DARWIN
 {
 
 /*!
+ * \brief User agent for every request of a FairPlay item.
+ *
+ * FairPlay streams are made for Safari, and some services refuse other
+ * clients: Irdeto (Paramount+) answers 403 to Kodi's user agent, Apple TV+
+ * segments 400. A User-Agent in the license req_headers still wins for the
+ * license request.
+ */
+constexpr const char* FAIRPLAY_USER_AGENT =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+    "Version/18.0 Safari/605.1.15";
+
+/*!
  * \brief FairPlay Streaming license configuration of a playable item.
  *
  * Read from the "com.apple.fps" entry of the "inputstream.adaptive.drm" item

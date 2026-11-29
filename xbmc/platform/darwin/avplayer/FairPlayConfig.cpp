@@ -174,6 +174,7 @@ bool FairPlayConfig::LoadCertificate()
     return true;
 
   XFILE::CCurlFile curl;
+  curl.SetUserAgent(FAIRPLAY_USER_AGENT);
   if (!curl.Get(certificateUrl, certificate) || certificate.empty())
   {
     CLog::Log(LOGERROR, "FairPlayConfig: unable to download the application certificate");
@@ -217,6 +218,7 @@ bool FairPlayConfig::RequestLicense(const std::string& spc,
   }
 
   XFILE::CCurlFile curl;
+  curl.SetUserAgent(FAIRPLAY_USER_AGENT);
   curl.SetMimeType("application/octet-stream");
   for (const auto& [name, value] : licenseHeaders)
     curl.SetRequestHeader(name, value);
