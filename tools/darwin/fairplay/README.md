@@ -164,8 +164,8 @@ DASH-only services would need their segments re-published as HLS for it.
 ## Add-on patches
 
 `SERVICES.md` has the survey of streaming services these come from. The Plex,
-Paramount+, Disney+, Apple TV+ and HBO Max patches have all been played
-through Kodi (below). All
+Paramount+, Disney+, Apple TV+, HBO Max and Hulu patches have all been
+played through Kodi (below). All
 switch to FairPlay only on Apple platforms, and log the
 service's playback response so wrong guesses can be corrected. Those log lines
 contain session tokens: do not share `kodi.log` unredacted. Apply each inside
@@ -178,6 +178,7 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `slyguy.paramount.plus-0.9.21-fairplay.patch` | Session token for the `iphone` platform gives a FairPlay HLS stream (`fp_*_hls`) and the Irdeto `getckc` license; certificate URL, request body and content id from the web player. Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate and sends Safari's user agent with the license request. Confirmed, see below | Nothing left |
 | `plugin.video.appletv-2026.11.19-fairplay.patch` | Certificate from `fpsCertificateUrl`, the `streaming-request` envelope to `fpsKeyServerUrl` with `key-system` `com.apple.fps` and the title's `fpsKeyServerQueryParameters`, licence at `streaming-response/streaming-keys/0/license`, read from tv.apple.com's web player. Confirmed for on-demand and live, see below | Nothing left |
 | `slyguy.max-0.3.0-fairplay.patch` | FairPlay HLS is only returned to an Apple client (`x-disco-client: IOS:...`); licence request `{"assetId": <key id>, "spc": <base64>}` as JSON, answer `{"ckc": <base64>}`, read from the hbomax.com web player. Confirmed, see below | Nothing left |
+| `slyguy.hulu-0.5.1-fairplay.patch` | `v6/playlist` with `FAIRPLAY` DRM, an `HLS` manifest and `CBCS` segments returns `fp_server` and `fp_cert`; the licence server takes the SPC base64 encoded and answers base64. Confirmed, see below | Nothing left |
 
 ### Plex on Demand, played through Kodi
 
@@ -249,4 +250,20 @@ Abbott Elementary and The Magic Faraway Tree play at 1920x1080 with 5.1
   and with the web player's full capability block (`videoQuality: best`,
   4K HDR video sink), so the limit is the account's plan or the title, not
   FairPlay.
+
+### Hulu, played through Kodi
+
+On 2026-11-29, same setup, add-on 0.5.1 with the patch, a signed-in account:
+90 Day Fiancé plays at 1920x1080.
+
+- `v6/playlist` answers a request for `FAIRPLAY` with an `HLS` manifest and
+  `FMP4`/`CBCS` segments with an HLS stream (`com.apple.streamingkeydelivery`
+  keys, `skd://hulu/<key id>`), `fp_server` on
+  `hulu.playback.edge.bamgrid.com` and `fp_cert` as a URL, for the add-on's
+  existing device identity. `FAIRPLAY` with `DASH` is refused.
+- The licence server answers HTTP 400 to a raw SPC. A base64 SPC gets a
+  base64 CKC; used raw, that CKC makes AVPlayer fail with CoreMedia error
+  -42681.
+- Audio is 5.1 only with the add-on's `ec3` setting on, as on its Widevine
+  path.
 

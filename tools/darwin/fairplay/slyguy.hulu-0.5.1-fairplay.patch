@@ -1,0 +1,91 @@
+--- a/resources/lib/api.py	2026-06-01 12:13:34
++++ b/resources/lib/api.py	2026-11-29 12:33:47
+@@ -345,7 +345,7 @@
+         }
+         return self._session.post('https://client.hulu.com/user/v1/bookmarks', json=payload).ok
+ 
+-    def play(self, bundle):
++    def play(self, bundle, fairplay=False):
+         self._refresh_token()
+         #id = 'EAB::572e65d0-a5de-4baa-bbff-a489bf9e8498::1128409451::144270058' #live channel
+         #id = 'EAB::c097d476-149c-44ee-b7de-4b11e610a052::61649804::132682060' #handmaid tale - 4k HDR
+@@ -418,6 +418,13 @@
+ 
+         if (settings.getBool('hdr10', True) or settings.getBool('dolby_vision', False)) and req_hdcp_level(HDCP_2_2):
+             payload['playback']['video']['dynamic_range'] = 'DOLBY_VISION' if not settings.getBool('hdr10', True) else 'HDR'
++
++        if fairplay:
++            # As Hulu's own Apple clients ask for it: FairPlay, HLS and cbcs segments.
++            # The answer carries fp_server (licence) and fp_cert (certificate URL).
++            payload['playback']['drm'] = {'values': [{'type': 'FAIRPLAY'}], 'selection_mode': 'ALL'}
++            payload['playback']['manifest']['type'] = 'HLS'
++            payload['playback']['segments'] = {'values': [{'type': 'FMP4', 'encryption': {'mode': 'CBCS', 'type': 'CENC'}, 'https': True}], 'selection_mode': 'ONE'}
+ 
+         payload.update(self._lat_long())
+ 
+--- a/resources/lib/plugin.py	2026-06-01 12:13:34
++++ b/resources/lib/plugin.py	2026-11-29 12:38:43
+@@ -5,6 +5,7 @@
+ from xml.dom.minidom import parseString
+ 
+ import arrow
++from kodi_six import xbmc
+ from six.moves.urllib_parse import quote
+ from slyguy import plugin, gui, userdata, signals, inputstream, monitor
+ from slyguy.exceptions import PluginError
+@@ -585,6 +586,10 @@
+     return _play(epg_data[channel_id][0]['eab'], play_type=PLAY_FROM_LIVE, **kwargs)
+ 
+ 
++def _apple():
++    return any(xbmc.getCondVisibility('System.Platform.{}'.format(x)) for x in ('OSX', 'IOS', 'TVOS'))
++
++
+ @plugin.route()
+ @plugin.login_required()
+ def play(id, play_type=None, **kwargs):
+@@ -621,18 +626,35 @@
+ 
+     entity = entities[0]
+     eab_id = entity['bundle']['eab_id']
+-    data = api.play(entity['bundle'])
++    if _apple():
++        data = api.play(entity['bundle'], fairplay=True)
++        log.info('FairPlay: stream {} licence {}'.format(data['stream_url'].split('?')[0], data.get('fp_server', '').split('?')[0]))
++        item = plugin.Item(
++            path = data['stream_url'],
++            headers = HEADERS,
++            # The licence server takes the SPC base64 encoded and answers with the
++            # CKC base64 encoded; a raw SPC gets HTTP 400.
++            properties = {'inputstream.adaptive.drm': json.dumps({'com.apple.fps': {'license': {
++                'server_url': data['fp_server'],
++                'server_certificate_url': data['fp_cert'],
++                'wrapper': 'base64',
++                'unwrapper': 'base64',
++            }}})},
++            use_proxy = False,
++        )
++    else:
++        data = api.play(entity['bundle'])
+ 
+-    item = plugin.Item(
+-        path = data['stream_url'],
+-        inputstream = inputstream.Widevine(
+-            license_key = data['wv_server'],
+-        ),
+-        headers = HEADERS,
+-    )
++        item = plugin.Item(
++            path = data['stream_url'],
++            inputstream = inputstream.Widevine(
++                license_key = data['wv_server'],
++            ),
++            headers = HEADERS,
++        )
+ 
+     # proxy and remove partial update Location
+-    if data['asset_playback_type'] == 'LIVE':
++    if data['asset_playback_type'] == 'LIVE' and not _apple():
+         item.proxy_data['middleware'] = {data['stream_url']: {'type': MIDDLEWARE_PLUGIN, 'url': plugin.url_for(mpd_request)}}
+ 
+     if ROUTE_LIVE_TAG in kwargs:

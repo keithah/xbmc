@@ -2,12 +2,12 @@
 
 Survey of what it would take for Kodi add-ons to request FairPlay HLS from each
 service, done on 2026-11-29 by reading add-on and open-source client code.
-**Plex, Paramount+, Disney+, Apple TV+ and HBO Max have been tested against a live account** (all five play; see the README). Nothing else has. "Verified" means the value
+**Plex, Paramount+, Disney+, Apple TV+, HBO Max and Hulu have been tested against a live account** (all six play; see the README). Nothing else has. "Verified" means the value
 was read in the cited source; everything else is an inference from the shape of
 the request.
 
-Plex on Demand, Paramount+, Disney+, Apple TV+ (on-demand and live) and HBO Max,
-with the
+Plex on Demand, Paramount+, Disney+, Apple TV+ (on-demand and live), HBO Max and
+Hulu, with the
 patches on this branch, are the only add-ons with a working FairPlay path so
 far.
 
@@ -31,7 +31,7 @@ far.
 | Paramount+ | SlyGuy `slyguy.paramount.plus` | Widevine DASH/HLS | **Plays** with the patch (2026-11-29, see README): `iphone` session token gives FairPlay HLS, Irdeto needs a non-Kodi user agent | None |
 | Apple TV+ | Breezyslasher `plugin.video.appletv` | Widevine HLS via a local license proxy (SD) | **Plays** on-demand and live in 4K with the patch (2026-11-29, see README) | None |
 | HBO Max / discovery+ | SlyGuy `slyguy.max`, `slyguy.discovery.plus` | Widevine DASH | **HBO Max plays** with the patch (2026-11-29, see README): IOS client identity, JSON licence with `assetId` and `spc`. discovery+ is the same platform and untested | discovery+ |
-| Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | Plausible. A third-party client shows `{'type':'FAIRPLAY'}` and CBCS segment types are accepted | HLS manifest type value, Apple device id, license framing |
+| Hulu | SlyGuy `slyguy.hulu` | Widevine DASH | **Plays** with the patch (2026-11-29, see README): FAIRPLAY + HLS + CBCS in `v6/playlist`, base64 SPC and CKC | None |
 | Crunchyroll | smirgol `plugin.video.crunchyroll` | Widevine | Plausible. FairPlay license URL, DRMtoday certificate URL and an iOS play path are known from other clients | Client id tied to device type |
 | Zattoo | `pvr.zattoo`, `plugin.video.zattoo_com` | Widevine DASH, clear `hls7` | Plausible. One `stream_type` field | `hls7_fairplay` is inferred, certificate |
 | waipu.tv | `pvr.waipu` | Widevine DASH (DRMtoday), HLS offered | Plausible | Whether the HLS is FairPlay encrypted |
