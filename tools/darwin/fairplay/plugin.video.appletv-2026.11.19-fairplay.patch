@@ -1,5 +1,18 @@
---- a/default.py	2026-11-29 10:46:10
-+++ b/default.py	2026-11-29 11:02:51
+diff -ruN a/addon.xml b/addon.xml
+--- a/addon.xml	2026-12-01 02:25:20
++++ b/addon.xml	2026-11-30 20:16:11
+@@ -3,7 +3,7 @@
+ 	<requires>
+ 		<import addon="xbmc.python" version="3.0.1"/>
+ 		<import addon="script.module.requests" version="2.31.0"/>
+-		<import addon="inputstream.adaptive" version="21.0.0"/>
++		<import addon="inputstream.adaptive" version="21.0.0" optional="true"/>
+ 		<import addon="script.module.inputstreamhelper" version="0.5.10" optional="true"/>
+ 		<import addon="script.module.skipbuttons" version="1.0.1" optional="true"/>
+ 	</requires>
+diff -ruN a/default.py b/default.py
+--- a/default.py	2026-12-01 02:25:20
++++ b/default.py	2026-11-30 20:15:56
 @@ -1,5 +1,6 @@
  """Apple TV addon entry point and router."""
  
@@ -88,8 +101,9 @@
      is_helper_ok = ensure_widevine()
      item = xbmcgui.ListItem(path=playback["manifest"])
  
---- a/lib/api.py	2026-11-29 10:46:10
-+++ b/lib/api.py	2026-11-29 10:46:10
+diff -ruN a/lib/api.py b/lib/api.py
+--- a/lib/api.py	2026-12-01 02:25:20
++++ b/lib/api.py	2026-11-30 20:15:56
 @@ -1752,6 +1752,20 @@
              "license_url": license_proxy.license_url(),
              "certificate_b64": self.get_widevine_certificate(
