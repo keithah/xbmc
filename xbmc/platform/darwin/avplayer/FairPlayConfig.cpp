@@ -30,6 +30,10 @@ constexpr const char* KEY_SYSTEM_PREFIX = "com.apple.fps";
 // Name inputstream.adaptive uses
 constexpr const char* KEY_SYSTEM_ISA = "com.apple.fairplay";
 
+// The system fails a key request that is unanswered after 20 seconds with an error that names
+// no cause, so the requests made to answer it have to give up first.
+constexpr int REQUEST_TIMEOUT_SECONDS = 15;
+
 constexpr std::string_view SKD_SCHEME = "skd://";
 constexpr std::string_view PARAM_PLACEHOLDER = "{SKD-PARAM:";
 
@@ -181,6 +185,8 @@ bool FairPlayConfig::LoadCertificate()
 
   XFILE::CCurlFile curl;
   curl.SetUserAgent(FAIRPLAY_USER_AGENT);
+  curl.SetTimeout(REQUEST_TIMEOUT_SECONDS);
+  curl.SetLowSpeedTime(REQUEST_TIMEOUT_SECONDS);
   if (!curl.Get(certificateUrl, certificate) || certificate.empty())
   {
     CLog::Log(LOGERROR, "FairPlayConfig: unable to download the application certificate");
@@ -225,6 +231,8 @@ bool FairPlayConfig::RequestLicense(const std::string& spc,
 
   XFILE::CCurlFile curl;
   curl.SetUserAgent(FAIRPLAY_USER_AGENT);
+  curl.SetTimeout(REQUEST_TIMEOUT_SECONDS);
+  curl.SetLowSpeedTime(REQUEST_TIMEOUT_SECONDS);
   curl.SetMimeType("application/octet-stream");
   for (const auto& [name, value] : licenseHeaders)
     curl.SetRequestHeader(name, value);
