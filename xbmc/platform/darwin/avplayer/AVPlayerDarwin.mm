@@ -396,7 +396,8 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
               obscured ? "yes" : "no");
     if (obscured)
     {
-      const CLocalizeStrings& strings = CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
+      const CLocalizeStrings& strings =
+          CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
       CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, strings.Get(40867),
                                             strings.Get(40868));
     }
@@ -593,11 +594,12 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
       {
         NSURLComponents* uri = [NSURLComponents componentsWithString:event.URI ?: @""];
         uri.query = nil; // may carry tokens
-        CLog::Log(LOGERROR, "CAVPlayerDarwin: request failed: {} {} {} ({})",
-                  event.errorStatusCode, event.errorDomain.UTF8String ?: "",
-                  uri.string.UTF8String ?: "", event.errorComment.UTF8String ?: "");
+        CLog::Log(LOGERROR, "CAVPlayerDarwin: request failed: {} {} {} ({})", event.errorStatusCode,
+                  event.errorDomain.UTF8String ?: "", uri.string.UTF8String ?: "",
+                  event.errorComment.UTF8String ?: "");
       }
-      const CLocalizeStrings& strings = CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
+      const CLocalizeStrings& strings =
+          CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
       NSString* reason = error.localizedFailureReason ?: error.localizedDescription;
       // Errors of the key session carry no localized text.
       if ([error.domain isEqualToString:@"tv.kodi.fairplay"] || !reason)

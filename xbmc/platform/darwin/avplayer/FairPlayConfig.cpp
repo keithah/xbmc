@@ -18,7 +18,6 @@
 #include "utils/log.h"
 
 #include <algorithm>
-
 #include <cstdlib>
 #include <string_view>
 
