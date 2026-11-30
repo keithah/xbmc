@@ -25,7 +25,10 @@
 namespace
 {
 constexpr const char* PROP_DRM = "inputstream.adaptive.drm";
+// EME name, which may carry a version suffix
 constexpr const char* KEY_SYSTEM_PREFIX = "com.apple.fps";
+// Name inputstream.adaptive uses
+constexpr const char* KEY_SYSTEM_ISA = "com.apple.fairplay";
 
 constexpr std::string_view SKD_SCHEME = "skd://";
 constexpr std::string_view PARAM_PLACEHOLDER = "{SKD-PARAM:";
@@ -142,7 +145,8 @@ std::optional<FairPlayConfig> FairPlayConfig::FromDrmProperty(const std::string&
 
   for (auto it = data.begin_map(); it != data.end_map(); ++it)
   {
-    if (!StringUtils::StartsWith(it->first, KEY_SYSTEM_PREFIX) || !it->second.isObject())
+    if ((!StringUtils::StartsWith(it->first, KEY_SYSTEM_PREFIX) && it->first != KEY_SYSTEM_ISA) ||
+        !it->second.isObject())
       continue;
 
     const CVariant& license = it->second["license"];

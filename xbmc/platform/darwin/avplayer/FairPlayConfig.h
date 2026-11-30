@@ -33,8 +33,9 @@ constexpr const char* FAIRPLAY_USER_AGENT =
 /*!
  * \brief FairPlay Streaming license configuration of a playable item.
  *
- * Read from the "com.apple.fps" entry of the "inputstream.adaptive.drm" item
- * property, so add-ons describe FairPlay the same way as any other key system.
+ * Read from the "com.apple.fps" or "com.apple.fairplay" entry of the
+ * "inputstream.adaptive.drm" item property, so add-ons describe FairPlay the same way
+ * as any other key system.
  */
 struct FairPlayConfig
 {
