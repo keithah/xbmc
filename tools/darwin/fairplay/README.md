@@ -181,6 +181,31 @@ the installed add-on directory with `patch -p1 < file.patch`.
 | `slyguy.hulu-0.5.1-fairplay.patch` | `v6/playlist` with `FAIRPLAY` DRM, an `HLS` manifest and `CBCS` segments returns `fp_server` and `fp_cert`; the licence server takes the SPC base64 encoded and answers base64. Confirmed, see below | Nothing left |
 | `plugin.video.amazon-test-1.2.5beta1-fairplay.patch` | The web player's Safari flow: the title page's `playbackEnvelope`, `/playback/prs/GetVodPlaybackResources` for HLS, certificate and session handoff token, `/playback/drm-vod/GetFairPlayLicense` with a JSON body. Confirmed, see below | Live and trailers untested |
 
+### iOS and tvOS
+
+On 2026-11-30 all seven add-ons played a protected title with their patch on
+an iPhone XR (iOS 18.7) and an Apple TV 4K (tvOS 27.2), each with a signed-in
+account. Those Kodi builds have no inputstream.adaptive at all, so:
+
+- The Plex and Apple TV+ patches make the `inputstream.adaptive` import in
+  `addon.xml` optional; Kodi does not enable the add-on otherwise.
+- The Amazon patch falls back to a fixed version when the add-on asks for
+  inputstream.adaptive's; the lookup raised `RuntimeError: Unknown addon id
+  'inputstream.adaptive'` before the FairPlay code was reached.
+- Amazon's `script.module.mechanicalsoup`, `script.module.amazoncaptcha` and
+  `script.module.pyautogui` have to be the `+matrix.1` zips from the
+  repository's `packages-py3/` directory. The copies at the repository root
+  declare `xbmc.python` 2.25.0 and Kodi refuses them.
+- The four SlyGuy patches needed nothing more.
+
+Where the add-ons come from, all on GitHub:
+
+| Add-on | Source |
+| --- | --- |
+| `plugin.video.plexondemand`, `plugin.video.appletv`, `script.module.skipbuttons` | `Breezyslasher/Kodi-Addons`, versioned zips under `zips/` |
+| `plugin.video.amazon-test` 1.2.5~beta1 | `Sandmann79/xbmc`, the `plugin.video.amazon-test` directory of `master` (the newest zip is 1.2.4); modules from `packages-py3/` |
+| `slyguy.disney.plus`, `slyguy.paramount.plus`, `slyguy.max`, `slyguy.hulu` | `matthuisman/slyguy.addons`, versioned zips, with `script.module.slyguy`, `slyguy.dependencies` and `repository.slyguy` |
+
 ### Plex on Demand, played through Kodi
 
 On 2026-11-29, on macOS 26 (Apple Silicon) with this branch, a Plex account
