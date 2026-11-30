@@ -54,6 +54,54 @@ struct MediaOption
   std::string language;
 };
 
+struct StreamDetails
+{
+  int width{0};
+  int height{0};
+  std::string videoCodec;
+  std::string audioCodec;
+  int channels{0};
+  int sampleRate{0};
+  int bitsPerSample{0};
+
+  bool operator==(const StreamDetails&) const = default;
+};
+
+// Name of a codec as FFmpeg has it, which is what skins and JSON-RPC clients know.
+// Protected tracks report types of their own, with a leading q.
+std::string CodecName(FourCharCode type)
+{
+  switch (type)
+  {
+    case kCMVideoCodecType_H264:
+    case 'avc3':
+    case 'qavc':
+      return "h264";
+    case kCMVideoCodecType_HEVC:
+    case 'hev1':
+    case kCMVideoCodecType_DolbyVisionHEVC:
+    case 'dvhe':
+    case 'qhvc':
+      return "hevc";
+    case kCMVideoCodecType_AV1:
+      return "av1";
+    case kAudioFormatMPEG4AAC:
+    case kAudioFormatMPEG4AAC_HE:
+    case kAudioFormatMPEG4AAC_HE_V2:
+    case 'qaac':
+      return "aac";
+    case kAudioFormatAC3:
+      return "ac3";
+    case kAudioFormatEnhancedAC3:
+      return "eac3";
+    default:
+      break;
+  }
+  std::string name{static_cast<char>(type >> 24), static_cast<char>(type >> 16),
+                   static_cast<char>(type >> 8), static_cast<char>(type)};
+  return StringUtils::Trim(name);
+}
+
 void RunOnMain(dispatch_block_t block)
 {
   if (NSThread.isMainThread)
@@ -104,7 +152,7 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
 - (void)start;
 - (void)stop;
 - (AVMediaSelectionGroup*)groupForCharacteristic:(AVMediaCharacteristic)characteristic;
-- (void)publishStreamInfo;
+- (StreamDetails)publishStreamInfo;
 
 @end
 
@@ -277,14 +325,17 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
 }
 #endif
 
-- (void)publishStreamInfo
+- (StreamDetails)publishStreamInfo
 {
   // What the player process info dialog shows. AVPlayer decodes in the system, so this is
   // what the item reports rather than what a decoder chose.
+  StreamDetails details;
   CDataCacheCore& cache = CServiceBroker::GetDataCacheCore();
   const CGSize size = _item.presentationSize;
   if (size.width > 0 && size.height > 0)
   {
+    details.width = static_cast<int>(size.width);
+    details.height = static_cast<int>(size.height);
     cache.SetVideoDimensions(static_cast<int>(size.width), static_cast<int>(size.height));
     cache.SetVideoDAR(static_cast<float>(size.width / size.height));
   }
@@ -299,6 +350,8 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
             : nullptr;
     if ([assetTrack.mediaType isEqualToString:AVMediaTypeVideo])
     {
+      if (format)
+        details.videoCodec = CodecName(CMFormatDescriptionGetMediaSubType(format));
       if (assetTrack.nominalFrameRate > 0)
         cache.SetVideoFps(assetTrack.nominalFrameRate);
     }
@@ -308,6 +361,10 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
           CMAudioFormatDescriptionGetStreamBasicDescription(format);
       if (asbd)
       {
+        details.audioCodec = CodecName(asbd->mFormatID);
+        details.channels = static_cast<int>(asbd->mChannelsPerFrame);
+        details.sampleRate = static_cast<int>(asbd->mSampleRate);
+        details.bitsPerSample = static_cast<int>(asbd->mBitsPerChannel);
         cache.SetAudioSampleRate(static_cast<int>(asbd->mSampleRate));
         cache.SetAudioChannels(std::to_string(asbd->mChannelsPerFrame) + " channels");
         if (asbd->mBitsPerChannel > 0)
@@ -318,6 +375,7 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
   AVPlayerItemAccessLogEvent* event = _item.accessLog.events.lastObject;
   if (event && event.indicatedBitrate > 0)
     cache.SetVideoLiveBitRate(static_cast<int>(event.indicatedBitrate));
+  return details;
 }
 
 - (AVMediaSelectionGroup*)groupForCharacteristic:(AVMediaCharacteristic)characteristic
@@ -381,8 +439,20 @@ struct CAVPlayerDarwin::Impl
   std::mutex optionsMutex;
   std::vector<MediaOption> audio;
   std::vector<MediaOption> subtitles;
+  StreamDetails details;
   int audioIndex{-1};
   int subtitleIndex{-1};
+
+  void Update(const StreamDetails& current)
+  {
+    std::unique_lock lock(optionsMutex);
+    if (current == details)
+      return;
+    details = current;
+    // GUI labels are refreshed only on these signals
+    CServiceBroker::GetDataCacheCore().SignalVideoInfoChange();
+    CServiceBroker::GetDataCacheCore().SignalAudioInfoChange();
+  }
 
   void Select(AVMediaCharacteristic characteristic, int index)
   {
@@ -504,7 +574,7 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
       CDataCacheCore& cache = CServiceBroker::GetDataCacheCore();
       cache.SetVideoDecoderName("AVPlayer (FairPlay)", true);
       cache.SetAudioDecoderName("AVPlayer");
-      [ready publishStreamInfo];
+      impl->Update([ready publishStreamInfo]);
       if (startTime > 0)
         [ready.player seekToTime:CMTimeMakeWithSeconds(startTime, 1000)];
       [ready.player play];
@@ -541,7 +611,7 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
       impl->time = current;
       impl->totalTime = total;
       CServiceBroker::GetDataCacheCore().SetPlayTimes(0, current, 0, total);
-      [weakController publishStreamInfo];
+      impl->Update([weakController publishStreamInfo]);
     };
 
     impl->controller = controller;
@@ -575,6 +645,7 @@ bool CAVPlayerDarwin::CloseFile(bool reopen)
     m_impl->subtitles.clear();
     m_impl->audioIndex = -1;
     m_impl->subtitleIndex = -1;
+    m_impl->details = {};
   }
 
   CServiceBroker::GetDataCacheCore().Reset();
@@ -696,6 +767,38 @@ void CAVPlayerDarwin::GetAudioStreamInfo(int index, AudioStreamInfo& info) const
   info.valid = true;
   info.name = m_impl->audio[index].name;
   info.language = KODI::LANGUAGE::CLanguageTag::Parse(m_impl->audio[index].language);
+  // The item reports the format of the playing rendition only.
+  if (index == m_impl->audioIndex)
+  {
+    info.codecName = m_impl->details.audioCodec;
+    info.channels = m_impl->details.channels;
+    info.samplerate = m_impl->details.sampleRate;
+    info.bitspersample = m_impl->details.bitsPerSample;
+  }
+}
+
+int CAVPlayerDarwin::GetVideoStream() const
+{
+  return GetVideoStreamCount() > 0 ? 0 : -1;
+}
+
+int CAVPlayerDarwin::GetVideoStreamCount() const
+{
+  std::unique_lock lock(m_impl->optionsMutex);
+  return m_impl->details.width > 0 ? 1 : 0;
+}
+
+void CAVPlayerDarwin::GetVideoStreamInfo(int streamId, VideoStreamInfo& info) const
+{
+  std::unique_lock lock(m_impl->optionsMutex);
+  const StreamDetails& details = m_impl->details;
+  if (details.width <= 0 || details.height <= 0)
+    return;
+  info.valid = true;
+  info.codecName = details.videoCodec;
+  info.width = details.width;
+  info.height = details.height;
+  info.videoAspectRatio = static_cast<float>(details.width) / details.height;
 }
 
 int CAVPlayerDarwin::GetSubtitleCount() const

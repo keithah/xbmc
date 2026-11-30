@@ -48,6 +48,10 @@ public:
   void SetAudioStream(int iStream) override;
   void GetAudioStreamInfo(int index, AudioStreamInfo& info) const override;
 
+  int GetVideoStream() const override;
+  int GetVideoStreamCount() const override;
+  void GetVideoStreamInfo(int streamId, VideoStreamInfo& info) const override;
+
   int GetSubtitleCount() const override;
   int GetSubtitle() override;
   void SetSubtitle(int iStream) override;
