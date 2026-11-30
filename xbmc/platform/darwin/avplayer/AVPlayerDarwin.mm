@@ -14,10 +14,13 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "cores/DataCacheCore.h"
+#include "dialogs/GUIDialogKaiToast.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "interfaces/AnnouncementManager.h"
 #include "messaging/ApplicationMessenger.h"
+#include "resources/LocalizeStrings.h"
+#include "resources/ResourcesComponent.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
 #include "utils/StringUtils.h"
@@ -330,8 +333,15 @@ std::vector<MediaOption> ToOptions(AVMediaSelectionGroup* group)
   if (object == _player)
   {
     // Screen sharing and unprotected displays make the system blank the video.
+    const bool obscured = _player.outputObscuredDueToInsufficientExternalProtection;
     CLog::Log(LOGINFO, "CAVPlayerDarwin: video output obscured by content protection: {}",
-              _player.outputObscuredDueToInsufficientExternalProtection ? "yes" : "no");
+              obscured ? "yes" : "no");
+    if (obscured)
+    {
+      const CLocalizeStrings& strings = CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
+      CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, strings.Get(40867),
+                                            strings.Get(40868));
+    }
     return;
   }
 
@@ -517,6 +527,13 @@ bool CAVPlayerDarwin::OpenFile(const CFileItem& file, const CPlayerOptions& opti
                   event.errorStatusCode, event.errorDomain.UTF8String ?: "",
                   uri.string.UTF8String ?: "", event.errorComment.UTF8String ?: "");
       }
+      const CLocalizeStrings& strings = CServiceBroker::GetResourcesComponent().GetLocalizeStrings();
+      NSString* reason = error.localizedFailureReason ?: error.localizedDescription;
+      // Errors of the key session carry no localized text.
+      if ([error.domain isEqualToString:@"tv.kodi.fairplay"] || !reason)
+        reason = @(strings.Get(40869).c_str());
+      CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Error, strings.Get(40867),
+                                            reason.UTF8String);
       impl->playing = false;
       callback->OnPlayBackError();
     };

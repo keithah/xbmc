@@ -26710,3 +26710,21 @@ msgstr ""
 msgctxt "#40866"
 msgid "What to report for a title whose picture changes shape partway through."
 msgstr ""
+
+#. Heading of notifications about FairPlay protected playback
+#: xbmc/platform/darwin/avplayer/AVPlayerDarwin.mm
+msgctxt "#40867"
+msgid "Protected playback"
+msgstr ""
+
+#. Notification shown when the system hides protected video
+#: xbmc/platform/darwin/avplayer/AVPlayerDarwin.mm
+msgctxt "#40868"
+msgid "The video is hidden while screen sharing, recording or an unprotected display is active."
+msgstr ""
+
+#. Notification shown when no FairPlay license could be obtained
+#: xbmc/platform/darwin/avplayer/AVPlayerDarwin.mm
+msgctxt "#40869"
+msgid "The license for this video could not be obtained."
+msgstr ""
