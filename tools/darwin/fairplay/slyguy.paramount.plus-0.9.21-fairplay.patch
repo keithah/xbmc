@@ -1,6 +1,19 @@
 --- a/resources/lib/api.py	2026-10-29 21:12:56
-+++ b/resources/lib/api.py	2026-11-29 10:37:27
-@@ -334,9 +334,11 @@
++++ b/resources/lib/api.py	2026-12-01 13:27:02
+@@ -325,6 +325,12 @@
+             'contentId': video_id,
+         }
+         return self._session.get('/v3.0/androidphone/video/streams.json', params=self._params(params)).json()
++
++    def video_title(self, video_id):
++        self._refresh_token()
++        data = self._session.get('/v2.0/androidphone/video/cid/{}.json'.format(video_id), params=self._params()).json()
++        items = data.get('itemList') or [{}]
++        return items[0].get('label') or items[0].get('title')
+ 
+     def _asset_missing(self, url):
+         try:
+@@ -334,9 +340,11 @@
              return False
          return resp.status_code in (404, 410)
  
@@ -13,7 +26,7 @@
  
          params = {
              'assetTypes': '|'.join(order),
-@@ -395,12 +397,13 @@
+@@ -395,12 +403,13 @@
              'url': stream_url,
              'type': 'DASH' if picked.getAttribute('type') == 'application/dash+xml' or '.mpd' in stream_url.lower() else 'HLS',
              'widevine': ref.getAttribute('security') == 'widevine',
@@ -28,7 +41,7 @@
          self._refresh_token()
  
          params = {
-@@ -419,9 +422,24 @@
+@@ -419,10 +428,25 @@
          url = self._config.get_link_platform_url(video_id)
          if url:
              try:
@@ -36,7 +49,7 @@
 +                link = self._play_link_platform(url, session, fairplay)
              except Exception as e:
                  log.warning('link.theplatform.com failed ({}). using streamingUrl fallback'.format(e))
-+
+ 
 +        if fairplay:
 +            log.info('FairPlay asset: {}'.format(link and link.get('url')))
 +            if link:
@@ -51,11 +64,12 @@
 +                raise APIError('No FairPlay HLS asset found')
 +            return {'url': stream, 'type': 'HLS', 'license_url': fp.get('url'),
 +                    'license_token': fp['ls_session'], 'live': False}
- 
++
          # live assets come from the api. link.theplatform is only trusted for live when the api has nothing
          if link and (not link['live'] or not session.get('streamingUrl')):
+             return link
 --- a/resources/lib/plugin.py	2026-10-29 21:12:56
-+++ b/resources/lib/plugin.py	2026-11-29 10:37:27
++++ b/resources/lib/plugin.py	2026-12-01 13:27:02
 @@ -1,9 +1,13 @@
 +import json
  import time
@@ -70,16 +84,17 @@
  from slyguy import monitor, plugin, gui, userdata, signals, inputstream
  from slyguy.exceptions import PluginError
  from slyguy.drm import is_wv_secure
-@@ -682,7 +686,42 @@
+@@ -681,8 +685,45 @@
+ @plugin.login_required()
  def play(video_id, **kwargs):
      return _play(video_id, **kwargs)
- 
++
 +SAFARI_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
 +
 +
 +def _play_fairplay(video_id):
 +    data = api.play(video_id, fairplay=True)
-+
+ 
 +    # As the Paramount+ web player does it on Safari: the license URL is the
 +    # key URI of the playlist with https, the content id its ContentId parameter.
 +    # Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate
@@ -102,6 +117,8 @@
 +    return plugin.Item(
 +        path = data['url'],
 +        headers = config.headers,
++        # Without an inputstream only the info makes Kodi treat the item as video.
++        info = {'title': api.video_title(video_id)},
 +        properties = {'inputstream.adaptive.drm': json.dumps(drm)},
 +        use_proxy = False,
 +    )

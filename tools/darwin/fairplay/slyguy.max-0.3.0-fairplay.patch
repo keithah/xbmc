@@ -1,15 +1,26 @@
 --- a/resources/lib/api.py	2026-11-17 20:37:56
-+++ b/resources/lib/api.py	2026-11-29 11:53:44
-@@ -277,7 +277,7 @@
++++ b/resources/lib/api.py	2026-12-01 13:27:02
+@@ -271,13 +271,16 @@
+             raise APIError(data.get('message'))
+ 
+     @mem_cache.cached(60*5)
+-    def get_edit_id(self, id):
++    def get_active_video(self, id):
+         params = {'include': 'edit'}
+         data = self._session.get(self._endpoint('/content/videos/{}/activeVideoForShow'.format(id)), params=params).json()
          self._check_errors(data)
-         return self._process_data(data)[0]['edit']['id']
+-        return self._process_data(data)[0]['edit']['id']
++        return self._process_data(data)[0]
  
 -    def play(self, edit_id):
++    def get_edit_id(self, id):
++        return self.get_active_video(id)['edit']['id']
++
 +    def play(self, edit_id, fairplay=False):
          payload = {
              'appBundle': 'com.wbd.stream',
              'applicationSessionId': self._device_id(),
-@@ -371,7 +371,15 @@
+@@ -371,7 +374,15 @@
              }
          }
  
@@ -27,7 +38,7 @@
          return data
  
 --- a/resources/lib/plugin.py	2026-11-17 20:37:56
-+++ b/resources/lib/plugin.py	2026-11-29 11:53:54
++++ b/resources/lib/plugin.py	2026-12-01 13:27:02
 @@ -1,3 +1,5 @@
 +import json
 +from base64 import b64encode
@@ -43,11 +54,13 @@
  
  from .api import API
  from .constants import L3_MAX_HEIGHT
-@@ -474,10 +476,37 @@
+@@ -472,13 +474,45 @@
+ 
+     with open(_path, 'wb') as f:
          f.write(root.toprettyxml(encoding='utf-8'))
- 
- 
-+def _play_fairplay(edit_id):
++
++
++def _play_fairplay(edit_id, title):
 +    data = api.play(edit_id, fairplay=True)
 +    log.info('FairPlay playback info: manifest={} drm={}'.format(data.get('manifest'), data.get('drm')))
 +
@@ -63,21 +76,28 @@
 +        'unwrapper': 'json,base64',
 +        'unwrapper_params': {'path_data': 'ckc'},
 +    }}}
-+
+ 
 +    return plugin.Item(
 +        path = data['manifest']['url'],
++        # Without an inputstream only the info makes Kodi treat the item as video.
++        info = {'title': title},
 +        properties = {'inputstream.adaptive.drm': json.dumps(drm)},
 +        use_proxy = False,
 +    )
-+
+ 
 +
  @plugin.route()
  def play(id=None, edit_id=None, **kwargs):
++    title = None
      if id:
-         edit_id = api.get_edit_id(id)
-+
-+    if any(xbmc.getCondVisibility('System.Platform.{}'.format(x)) for x in ('OSX', 'IOS', 'TVOS')):
-+        return _play_fairplay(edit_id)
+-        edit_id = api.get_edit_id(id)
++        video = api.get_active_video(id)
++        edit_id = video['edit']['id']
++        title = video.get('name')
  
++    if any(xbmc.getCondVisibility('System.Platform.{}'.format(x)) for x in ('OSX', 'IOS', 'TVOS')):
++        return _play_fairplay(edit_id, title)
++
      data = api.play(edit_id)
      item = plugin.Item(
+         path = data['manifest']['url'],

@@ -44,7 +44,7 @@
  @plugin.route()
  @plugin.login_required()
  def play(id, play_type=None, **kwargs):
-@@ -621,18 +626,35 @@
+@@ -621,18 +626,37 @@
  
      entity = entities[0]
      eab_id = entity['bundle']['eab_id']
@@ -55,6 +55,8 @@
 +        item = plugin.Item(
 +            path = data['stream_url'],
 +            headers = HEADERS,
++            # Without an inputstream only the info makes Kodi treat the item as video.
++            info = {'title': entity.get('name')},
 +            # The licence server takes the SPC base64 encoded and answers with the
 +            # CKC base64 encoded; a raw SPC gets HTTP 400.
 +            properties = {'inputstream.adaptive.drm': json.dumps({'com.apple.fps': {'license': {
