@@ -1,6 +1,6 @@
-diff -ru a/resources/lib/api.py b/resources/lib/api.py
---- a/resources/lib/api.py	2026-11-29 10:45:37.652327112 +0000
-+++ b/resources/lib/api.py	2026-11-29 11:11:21.121427910 +0000
+diff -ruN a/resources/lib/api.py b/resources/lib/api.py
+--- a/resources/lib/api.py	2026-07-10 04:24:58
++++ b/resources/lib/api.py	2026-12-02 04:45:51
 @@ -513,7 +513,7 @@
          self._check_errors(data)
          return not any([x['error'] is not None for x in data])
@@ -10,12 +10,11 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
          self._set_token()
          headers = {'accept': 'application/vnd.media-service+json', 'authorization': userdata.get('access_token'), 'x-dss-feature-filtering': 'true'}
  
-@@ -563,6 +563,14 @@
+@@ -563,6 +563,13 @@
              payload['playback']['attributes']['resolution'] = {'max': ['1280x720']}
  
          scenario = 'ctr-high' if wv_secure else 'ctr-regular'
 +        if fairplay:
-+            # What the web client sends from Safari
 +            scenario = 'cbcs-high'
 +            payload['playback']['attributes'].update({
 +                'encryption': ['cbcs'],
@@ -25,9 +24,9 @@ diff -ru a/resources/lib/api.py b/resources/lib/api.py
          endpoint = self._endpoint(self.get_config()['services']['media']['client']['endpoints']['mediaPayload']['href'].format(scenario=scenario))
          playback_data = self._session.post(endpoint, headers=headers, json=payload).json()
          self._check_errors(playback_data)
-diff -ru a/resources/lib/plugin.py b/resources/lib/plugin.py
---- a/resources/lib/plugin.py	2026-11-29 10:45:37.652341461 +0000
-+++ b/resources/lib/plugin.py	2026-11-29 11:11:21.122022111 +0000
+diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
+--- a/resources/lib/plugin.py	2026-07-10 04:24:58
++++ b/resources/lib/plugin.py	2026-12-02 04:44:59
 @@ -3,7 +3,9 @@
  from base64 import b64decode
  

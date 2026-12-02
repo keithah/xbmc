@@ -166,10 +166,9 @@ DASH-only services would need their segments re-published as HLS for it.
 `SERVICES.md` has the survey of streaming services these come from. The Plex,
 Paramount+, Disney+, Apple TV+, HBO Max, Hulu and Amazon Prime Video patches
 have all been played through Kodi (below). All
-switch to FairPlay only on Apple platforms, and log the
-service's playback response so wrong guesses can be corrected. Those log lines
-contain session tokens: do not share `kodi.log` unredacted. Apply each inside
-the installed add-on directory with `patch -p1 < file.patch`.
+switch to FairPlay only on Apple platforms and change no more than that needs.
+Apply each inside the installed add-on directory with
+`patch -p1 < file.patch`.
 
 | Patch | What is known | What is guessed |
 | --- | --- | --- |
@@ -218,7 +217,7 @@ signed in, and the add-on at 2026.11.24 (the patch applies cleanly):
   the picture. Output was not obscured by content protection.
 - Free ad-supported titles in the same catalogue come as clear streams and
   stay with VideoPlayer. Nothing in the add-on's lists says which titles are
-  protected; the log line `FairPlay part:` does.
+  protected.
 - The add-on needs `script.module.requests` and `script.module.skipbuttons`
   (Breezyslasher's repository) installed first, or its service fails with
   `No module named 'requests'`.

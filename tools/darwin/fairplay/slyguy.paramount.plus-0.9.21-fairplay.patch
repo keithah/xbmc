@@ -1,38 +1,20 @@
---- a/resources/lib/api.py	2026-10-29 21:12:56
-+++ b/resources/lib/api.py	2026-12-01 13:27:02
-@@ -325,6 +325,12 @@
-             'contentId': video_id,
+diff -ruN a/resources/lib/api.py b/resources/lib/api.py
+--- a/resources/lib/api.py	2026-10-30 04:12:56
++++ b/resources/lib/api.py	2026-12-02 04:46:07
+@@ -326,6 +326,12 @@
          }
          return self._session.get('/v3.0/androidphone/video/streams.json', params=self._params(params)).json()
-+
+ 
 +    def video_title(self, video_id):
 +        self._refresh_token()
 +        data = self._session.get('/v2.0/androidphone/video/cid/{}.json'.format(video_id), params=self._params()).json()
 +        items = data.get('itemList') or [{}]
 +        return items[0].get('label') or items[0].get('title')
- 
++
      def _asset_missing(self, url):
          try:
-@@ -334,9 +340,11 @@
-             return False
-         return resp.status_code in (404, 410)
- 
--    def _play_link_platform(self, url, session):
-+    def _play_link_platform(self, url, session, fairplay=False):
-         order = ['HLS_AES', 'DASH_LIVE', 'DASH_CENC_HDR10', 'DASH_TA', 'DASH_CENC', 'DASH_CENC_PRECON', 'DASH_CENC_PS4']
-         order.extend(['HLS_LIVE', 'HLS_FPS_HDR', 'HLS_FPS', 'HLS_FPS_PRECON']) #APPLE SAMPLE-AES - add last
-+        if fairplay:
-+            order = ['HLS_FPS_HDR', 'HLS_FPS', 'HLS_FPS_PRECON', 'HLS_LIVE']
- 
-         params = {
-             'assetTypes': '|'.join(order),
-@@ -395,12 +403,13 @@
-             'url': stream_url,
-             'type': 'DASH' if picked.getAttribute('type') == 'application/dash+xml' or '.mpd' in stream_url.lower() else 'HLS',
-             'widevine': ref.getAttribute('security') == 'widevine',
-+            'security': ref.getAttribute('security'),
-             'license_url': session['url'],
-             'license_token': session['ls_session'],
+             resp = self._session.head(url)
+@@ -400,7 +406,7 @@
              'live': params.get('IsLive') == 'true',
          }
  
@@ -41,35 +23,25 @@
          self._refresh_token()
  
          params = {
-@@ -419,10 +428,25 @@
-         url = self._config.get_link_platform_url(video_id)
-         if url:
-             try:
--                link = self._play_link_platform(url, session)
-+                link = self._play_link_platform(url, session, fairplay)
-             except Exception as e:
-                 log.warning('link.theplatform.com failed ({}). using streamingUrl fallback'.format(e))
- 
+@@ -409,10 +415,15 @@
+         # androidphone doesnt work on Linux x64
+         # desktop doesnt work on Android
+         platform = 'androidphone' if IS_ANDROID else'desktop'
 +        if fairplay:
-+            log.info('FairPlay asset: {}'.format(link and link.get('url')))
-+            if link:
-+                return link
-+            # The session token for the iphone platform carries a FairPlay HLS stream
-+            # (fp_*_hls) and the Irdeto getckc license URL. desktop gives Widevine DASH,
-+            # appletv/tvos/ios are refused.
-+            fp = self._session.get('/v3.1/iphone/irdeto-control/session-token.json', params=self._params(params)).json()
-+            stream = fp.get('streamingUrl') or ''
-+            log.info('FairPlay stream: {} license: {}'.format(stream, (fp.get('url') or '').split('?')[0]))
-+            if '.m3u8' not in stream.lower() or not fp.get('ls_session'):
-+                raise APIError('No FairPlay HLS asset found')
-+            return {'url': stream, 'type': 'HLS', 'license_url': fp.get('url'),
-+                    'license_token': fp['ls_session'], 'live': False}
++            platform = 'iphone'
+         session = self._session.get('/v3.1/{}/irdeto-control/session-token.json'.format(platform), params=self._params(params)).json()
+         if not session.get('success', True):
+             error = session.get('Error Message') or session.get('message') or str(session)
+             raise APIError('Failed to obtain session token\n{}'.format(error))
 +
-         # live assets come from the api. link.theplatform is only trusted for live when the api has nothing
-         if link and (not link['live'] or not session.get('streamingUrl')):
-             return link
---- a/resources/lib/plugin.py	2026-10-29 21:12:56
-+++ b/resources/lib/plugin.py	2026-12-01 13:27:02
++        if fairplay:
++            return {'url': session['streamingUrl'], 'license_token': session['ls_session']}
+ 
+         # link.theplatform.com can offer 4K HDR + Atmos assets the api streamingUrl does not
+         link = None
+diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
+--- a/resources/lib/plugin.py	2026-10-30 04:12:56
++++ b/resources/lib/plugin.py	2026-12-02 04:45:51
 @@ -1,9 +1,13 @@
 +import json
  import time
@@ -84,21 +56,15 @@
  from slyguy import monitor, plugin, gui, userdata, signals, inputstream
  from slyguy.exceptions import PluginError
  from slyguy.drm import is_wv_secure
-@@ -681,8 +685,45 @@
- @plugin.login_required()
+@@ -682,7 +686,38 @@
  def play(video_id, **kwargs):
      return _play(video_id, **kwargs)
-+
+ 
 +SAFARI_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
 +
 +
 +def _play_fairplay(video_id):
 +    data = api.play(video_id, fairplay=True)
- 
-+    # As the Paramount+ web player does it on Safari: the license URL is the
-+    # key URI of the playlist with https, the content id its ContentId parameter.
-+    # Irdeto answers 403 to Kodi's user agent, so the add-on fetches the certificate
-+    # itself and the license request carries the Safari user agent.
 +    from slyguy.session import Session
 +    cert = Session().get('https://cbsi.live.ott.irdeto.com/licenseServer/streaming/v1/cbsi/getcertificate?applicationId=cbsi', headers={'User-Agent': SAFARI_UA})
 +    cert.raise_for_status()
@@ -117,7 +83,6 @@
 +    return plugin.Item(
 +        path = data['url'],
 +        headers = config.headers,
-+        # Without an inputstream only the info makes Kodi treat the item as video.
 +        info = {'title': api.video_title(video_id)},
 +        properties = {'inputstream.adaptive.drm': json.dumps(drm)},
 +        use_proxy = False,

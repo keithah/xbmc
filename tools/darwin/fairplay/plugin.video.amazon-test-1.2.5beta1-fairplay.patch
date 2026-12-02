@@ -1,6 +1,6 @@
 diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
---- a/resources/lib/playback.py	2026-11-30 20:15:49
-+++ b/resources/lib/playback.py	2026-11-30 20:16:11
+--- a/resources/lib/playback.py	2026-12-02 04:44:53
++++ b/resources/lib/playback.py	2026-12-02 04:45:51
 @@ -398,7 +398,8 @@
          opt = '&liveManifestType=accumulating,live&playerType=xp&playerAttributes={"frameRate":"HFR"}&deviceFrameRateOverride=High' if streamtype > 1 else ''
  
@@ -11,20 +11,15 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
              Log('No Inputstream Addon found or activated')
              return False
  
-@@ -426,6 +427,67 @@
+@@ -426,6 +427,60 @@
              _g.dialog.notification(getString(30203), subs, xbmcgui.NOTIFICATION_ERROR)
              return False
  
-+        # FairPlay on Apple platforms, as the Prime Video web player does it on
-+        # Safari: the title page's playbackEnvelope, /playback/prs/GetVodPlaybackResources for
-+        # the HLS stream, certificate and session, /playback/drm-vod/GetFairPlayLicense for keys.
 +        _fp = None
 +        if _apple:
 +            from .network import getURL as _gu
 +            try:
 +                _page = _gu(_g.BaseUrl + '/gp/video/detail/' + asin, useCookie=cookie, rjson=False, silent=True) or ''
-+                # The page carries an envelope for the trailer and one for the feature; take the
-+                # feature's, and its playbackID (the catalogue id) as the title id.
 +                _env, _tid = None, asin
 +                for _m in re.finditer(r'"playbackEnvelope":"([^"]+)"', _page):
 +                    _ctx = _page[max(0, _m.start() - 2500):_m.end() + 2500]
@@ -34,7 +29,6 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
 +                    if _vmt and _vmt.group(1) == vMT:
 +                        _env, _tid = _m.group(1), (_pid.group(1) if _pid else asin)
 +                        break
-+                Log('FairPlay: playbackEnvelope {} for {}'.format('found' if _env else 'not found', vMT))
 +                if _env:
 +                    _hls = {'bitrateAdaptations': ['CBR'], 'codecs': ['H264'], 'drmKeyScheme': 'SingleKey', 'drmStrength': 'L10',
 +                            'drmType': 'FairPlay', 'dynamicRangeFormats': ['None'],
@@ -69,7 +63,6 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
 +                    _cert = _d['fairPlayApplicationCertificate']
 +                    _cert = (_cert.get('result') or _cert).get('encodedApplicationCertificate') or (_cert.get('result') or _cert).get('certificate')
 +                    _handoff = ((_d.get('sessionization') or {}).get('sessionHandoffToken')) or ''
-+                    Log('FairPlay: manifest {} certificate {} handoff {}'.format(_set['url'].split('?')[0][-40:], bool(_cert), bool(_handoff)))
 +                    _fp = {'url': _set['url'], 'cert': _cert, 'env': _env, 'handoff': _handoff,
 +                           'lic': _g.ATVUrl + '/playback/drm-vod/GetFairPlayLicense?titleId={}&firmware=1'.format(_tid) + _common}
 +            except Exception as _e:
@@ -79,7 +72,7 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
          licURL = getURLData('catalog/GetPlaybackResources', asin, devicetypeid=dtid, opt=req_param, extra=True, vMT=vMT, dRes='Widevine2License', retURL=True)
          if not bypassproxy:
              # through the proxy, which logs Amazon's reason when it refuses the license
-@@ -434,7 +496,13 @@
+@@ -434,7 +489,12 @@
          Log(f'Skip Items: {skip}', Log.DEBUG)
  
          from xbmcaddon import Addon as KodiAddon
@@ -87,14 +80,13 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
 +        try:
 +            is_version = KodiAddon(_g.is_addon).getAddonInfo('version') if _g.is_addon else '0'
 +        except RuntimeError:
-+            # iOS and tvOS builds have no inputstream.adaptive
 +            if not _apple:
 +                raise
 +            is_version = '99.0.0'
  
          Log(mpd, Log.DEBUG)
  
-@@ -492,6 +560,28 @@
+@@ -492,6 +552,27 @@
              # On some platforms the audio secure decoder is not supported by ISA, you need to set "check_hdcp" to exclude them
              isa_cfg = {"check_hdcp": "license"}
              listitem.setProperty('inputstream.adaptive.config', json.dumps(isa_cfg))
@@ -117,7 +109,6 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
 +                'req_data': base64.b64encode(_lb.encode('utf-8')).decode('ascii'),
 +                'unwrapper': 'json,base64',
 +                'unwrapper_params': {'path_data': 'fairPlayLicense/license'},
-+                # The SPC is made for the whole key URI, as Safari does.
 +                'content_id': '{SKD}',
 +            }}}))
  

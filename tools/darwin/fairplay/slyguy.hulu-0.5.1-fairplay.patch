@@ -1,5 +1,6 @@
---- a/resources/lib/api.py	2026-06-01 12:13:34
-+++ b/resources/lib/api.py	2026-11-29 12:33:47
+diff -ruN a/resources/lib/api.py b/resources/lib/api.py
+--- a/resources/lib/api.py	2026-06-01 19:13:34
++++ b/resources/lib/api.py	2026-12-02 04:45:51
 @@ -345,7 +345,7 @@
          }
          return self._session.post('https://client.hulu.com/user/v1/bookmarks', json=payload).ok
@@ -9,22 +10,21 @@
          self._refresh_token()
          #id = 'EAB::572e65d0-a5de-4baa-bbff-a489bf9e8498::1128409451::144270058' #live channel
          #id = 'EAB::c097d476-149c-44ee-b7de-4b11e610a052::61649804::132682060' #handmaid tale - 4k HDR
-@@ -418,6 +418,13 @@
+@@ -418,6 +418,11 @@
  
          if (settings.getBool('hdr10', True) or settings.getBool('dolby_vision', False)) and req_hdcp_level(HDCP_2_2):
              payload['playback']['video']['dynamic_range'] = 'DOLBY_VISION' if not settings.getBool('hdr10', True) else 'HDR'
 +
 +        if fairplay:
-+            # As Hulu's own Apple clients ask for it: FairPlay, HLS and cbcs segments.
-+            # The answer carries fp_server (licence) and fp_cert (certificate URL).
 +            payload['playback']['drm'] = {'values': [{'type': 'FAIRPLAY'}], 'selection_mode': 'ALL'}
 +            payload['playback']['manifest']['type'] = 'HLS'
 +            payload['playback']['segments'] = {'values': [{'type': 'FMP4', 'encryption': {'mode': 'CBCS', 'type': 'CENC'}, 'https': True}], 'selection_mode': 'ONE'}
  
          payload.update(self._lat_long())
  
---- a/resources/lib/plugin.py	2026-06-01 12:13:34
-+++ b/resources/lib/plugin.py	2026-11-29 12:38:43
+diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
+--- a/resources/lib/plugin.py	2026-06-01 19:13:34
++++ b/resources/lib/plugin.py	2026-12-02 04:45:51
 @@ -5,6 +5,7 @@
  from xml.dom.minidom import parseString
  
@@ -44,21 +44,17 @@
  @plugin.route()
  @plugin.login_required()
  def play(id, play_type=None, **kwargs):
-@@ -621,18 +626,37 @@
+@@ -621,18 +626,33 @@
  
      entity = entities[0]
      eab_id = entity['bundle']['eab_id']
 -    data = api.play(entity['bundle'])
 +    if _apple():
 +        data = api.play(entity['bundle'], fairplay=True)
-+        log.info('FairPlay: stream {} licence {}'.format(data['stream_url'].split('?')[0], data.get('fp_server', '').split('?')[0]))
 +        item = plugin.Item(
 +            path = data['stream_url'],
 +            headers = HEADERS,
-+            # Without an inputstream only the info makes Kodi treat the item as video.
 +            info = {'title': entity.get('name')},
-+            # The licence server takes the SPC base64 encoded and answers with the
-+            # CKC base64 encoded; a raw SPC gets HTTP 400.
 +            properties = {'inputstream.adaptive.drm': json.dumps({'com.apple.fps': {'license': {
 +                'server_url': data['fp_server'],
 +                'server_certificate_url': data['fp_cert'],

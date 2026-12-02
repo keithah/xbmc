@@ -1,6 +1,6 @@
 diff -ruN a/addon.xml b/addon.xml
---- a/addon.xml	2026-12-01 02:25:20
-+++ b/addon.xml	2026-11-30 20:16:11
+--- a/addon.xml	2026-12-02 04:44:53
++++ b/addon.xml	2026-12-02 04:44:59
 @@ -3,7 +3,7 @@
  	<requires>
  		<import addon="xbmc.python" version="3.0.1"/>
@@ -11,8 +11,8 @@ diff -ruN a/addon.xml b/addon.xml
  		<import addon="script.module.skipbuttons" version="1.0.1" optional="true"/>
  	</requires>
 diff -ruN a/default.py b/default.py
---- a/default.py	2026-12-01 02:25:20
-+++ b/default.py	2026-11-30 20:15:56
+--- a/default.py	2026-12-02 04:44:53
++++ b/default.py	2026-12-02 04:46:07
 @@ -1,5 +1,6 @@
  """Apple TV addon entry point and router."""
  
@@ -20,17 +20,7 @@ diff -ruN a/default.py b/default.py
  import json
  import sys
  from urllib.parse import urlencode, parse_qsl, quote
-@@ -962,7 +963,8 @@
-         xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-         return
- 
--    kodiutils.notify(L("sd_notice"))
-+    if not _uses_fairplay(playback):
-+        kodiutils.notify(L("sd_notice"))
-     write_report_context(playback, content_id=item_id, item_type=item_type)
-     play_item = build_isa_listitem(playback)
-     if is_live:
-@@ -1177,12 +1179,70 @@
+@@ -1177,12 +1178,61 @@
          kodiutils.ok_dialog(L("follow_failed"))
  
  
@@ -46,13 +36,6 @@ diff -ruN a/default.py b/default.py
 +
 +
 +def build_fairplay_listitem(playback):
-+    """Play the title with FairPlay through Kodi's AVPlayer core.
-+
-+    As Apple's web player does it on Safari: the original manifest, the
-+    certificate from fpsCertificateUrl, and the SPC wrapped in the same
-+    streaming-request envelope, sent to fpsKeyServerUrl. The licence comes
-+    back base64 encoded at streaming-response/streaming-keys/0/license.
-+    """
 +    fp = playback["fairplay"]
 +    key = {"challenge": "{CHA-B64}", "uri": "{SKD}", "key-system": "com.apple.fps",
 +           "lease-action": "start", "id": 1}
@@ -85,8 +68,6 @@ diff -ruN a/default.py b/default.py
 +    if playback.get("subtitles"):
 +        item.setSubtitles(playback["subtitles"])
 +    item.setProperty("inputstream.adaptive.drm", json.dumps(drm))
-+    kodiutils.log("FairPlay: key server=%s certificate=%s key params=%s"
-+                  % (fp["key_server"], fp["cert_url"], sorted((fp.get("key_params") or {}).keys())))
 +    return item
 +
 +
@@ -102,14 +83,12 @@ diff -ruN a/default.py b/default.py
      item = xbmcgui.ListItem(path=playback["manifest"])
  
 diff -ruN a/lib/api.py b/lib/api.py
---- a/lib/api.py	2026-12-01 02:25:20
-+++ b/lib/api.py	2026-11-30 20:15:56
-@@ -1752,6 +1752,20 @@
+--- a/lib/api.py	2026-12-02 04:44:53
++++ b/lib/api.py	2026-12-02 04:45:51
+@@ -1752,6 +1752,18 @@
              "license_url": license_proxy.license_url(),
              "certificate_b64": self.get_widevine_certificate(
                  assets.get("widevine_cert_url")),
-+            # What an Apple platform needs to play the same title with
-+            # FairPlay through AVPlayer instead (see default.py).
 +            "fairplay": {
 +                "manifest": assets["manifest"],
 +                "key_server": assets.get("fps_key_server"),
@@ -125,12 +104,10 @@ diff -ruN a/lib/api.py b/lib/api.py
              "stream_headers": stream_headers,
              # WebVTT subtitle tracks fetched to local files (on-demand only),
              # so Kodi renders them itself where ISA lists but blanks them.
-@@ -1912,6 +1926,10 @@
+@@ -1912,6 +1924,8 @@
              # The Widevine certificate the app uses for a purchase, when named;
              # the proxy falls back to the default cert otherwise.
              "widevine_cert_url": assets.get("wideVineCertificateUrl"),
-+            # FairPlay, for Apple platforms: the key server and certificate
-+            # Apple's web player uses on Safari.
 +            "fps_key_server": assets.get("fpsKeyServerUrl"),
 +            "fps_cert_url": assets.get("fpsCertificateUrl"),
              "adam_id": str(assets.get("assetAdamId") or qp.get("adamId") or self._q(hls, "a")),
