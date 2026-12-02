@@ -19,8 +19,9 @@ configuration. Everything else still goes to VideoPlayer.
 
 ## How an add-on asks for FairPlay
 
-The item uses the JSON `inputstream.adaptive.drm` property that add-ons already
-set for Widevine, with a `com.apple.fps` entry, and points at the service's
+The item uses the JSON `avplayer.drm` property, laid out like the
+`inputstream.adaptive.drm` property that add-ons already set for Widevine,
+with a `com.apple.fps` entry, and points at the service's
 FairPlay HLS manifest:
 
 ```json
@@ -58,8 +59,8 @@ FairPlay HLS manifest:
 - `unwrapper` is a comma separated list of `json` and `base64`, applied to the
   response in order. `json` takes the string at `unwrapper_params.path_data`,
   for example `"result/keys/0/ckc"`. `base64` also strips a `<ckc>` element.
-- `inputstream.adaptive.manifest_headers`, `inputstream.adaptive.stream_headers`
-  and `url|Name=value` options are sent with playlist and segment requests.
+- `avplayer.manifest_headers`, `avplayer.stream_headers` and
+  `url|Name=value` options are sent with playlist and segment requests.
 
 ## Testing
 

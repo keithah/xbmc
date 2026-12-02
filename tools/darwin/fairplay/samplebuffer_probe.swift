@@ -36,7 +36,7 @@ struct Config {
 
 func readConfig(_ text: String) -> Config? {
   let lines = text.split(separator: "\n").map(String.init)
-  let property = "#KODIPROP:inputstream.adaptive.drm="
+  let property = "#KODIPROP:avplayer.drm="
   guard let propertyLine = lines.first(where: { $0.hasPrefix(property) }),
     let manifest = lines.last(where: { !$0.hasPrefix("#") }).flatMap(URL.init(string:)),
     let json = try? JSONSerialization.jsonObject(

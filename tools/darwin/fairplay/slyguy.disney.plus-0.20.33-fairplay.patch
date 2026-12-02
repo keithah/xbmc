@@ -77,7 +77,7 @@ diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
 +        }}}
 +        item.inputstream = None
 +        item.use_proxy = False
-+        item.properties['inputstream.adaptive.drm'] = json.dumps(drm)
++        item.properties['avplayer.drm'] = json.dumps(drm)
      # On disney+ , when subs are disabled - it uses FORCED subs for whatever audio language you are in
      # eg. En Audio -> en--forced. Es audio -> es-forced.
  

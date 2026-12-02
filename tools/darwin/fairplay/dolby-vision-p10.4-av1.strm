@@ -1,2 +1,2 @@
-#KODIPROP:inputstream.adaptive.drm={"com.apple.fps":{"license":{"server_url":"https://fps.ezdrm.com/api/licenses/auth?pX=9d69c5&assetID=3f960506-da95-451c-92c1-49f2bf437edb","server_certificate_url":"https://ott.dolby.com/OnDelKits/fairplay.cer"}}}
+#KODIPROP:avplayer.drm={"com.apple.fps":{"license":{"server_url":"https://fps.ezdrm.com/api/licenses/auth?pX=9d69c5&assetID=3f960506-da95-451c-92c1-49f2bf437edb","server_certificate_url":"https://ott.dolby.com/OnDelKits/fairplay.cer"}}}
 https://ott.dolby.com/OnDelKits/Dolby_Vision_Online_Delivery_Kit/v2/test_signals/cbcs/P10_4_25/master.m3u8

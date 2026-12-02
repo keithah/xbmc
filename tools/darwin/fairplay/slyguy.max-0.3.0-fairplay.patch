@@ -73,7 +73,7 @@ diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
 +    return plugin.Item(
 +        path = data['manifest']['url'],
 +        info = {'title': title},
-+        properties = {'inputstream.adaptive.drm': json.dumps(drm)},
++        properties = {'avplayer.drm': json.dumps(drm)},
 +        use_proxy = False,
 +    )
 +

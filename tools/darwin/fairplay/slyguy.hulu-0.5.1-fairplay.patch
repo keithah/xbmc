@@ -55,7 +55,7 @@ diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
 +            path = data['stream_url'],
 +            headers = HEADERS,
 +            info = {'title': entity.get('name')},
-+            properties = {'inputstream.adaptive.drm': json.dumps({'com.apple.fps': {'license': {
++            properties = {'avplayer.drm': json.dumps({'com.apple.fps': {'license': {
 +                'server_url': data['fp_server'],
 +                'server_certificate_url': data['fp_cert'],
 +                'wrapper': 'base64',

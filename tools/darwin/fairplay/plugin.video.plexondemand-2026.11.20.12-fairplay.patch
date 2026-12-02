@@ -55,7 +55,7 @@ diff -ruN a/lib/playback.py b/lib/playback.py
 +    cfg = {"license": {"server_url": _abs(api, part["license"]),
 +                       "server_certificate_url": _abs(api, part["certificate"]),
 +                       "req_headers": req}}
-+    li.setProperty("inputstream.adaptive.drm", json.dumps({"com.apple.fps": cfg}))
++    li.setProperty("avplayer.drm", json.dumps({"com.apple.fps": cfg}))
 +
 +
  def _abs(api, path):

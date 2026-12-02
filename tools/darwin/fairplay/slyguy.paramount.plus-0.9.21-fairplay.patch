@@ -84,7 +84,7 @@ diff -ruN a/resources/lib/plugin.py b/resources/lib/plugin.py
 +        path = data['url'],
 +        headers = config.headers,
 +        info = {'title': api.video_title(video_id)},
-+        properties = {'inputstream.adaptive.drm': json.dumps(drm)},
++        properties = {'avplayer.drm': json.dumps(drm)},
 +        use_proxy = False,
 +    )
 +

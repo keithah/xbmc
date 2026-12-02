@@ -98,11 +98,11 @@ diff -ruN a/resources/lib/playback.py b/resources/lib/playback.py
 +            listitem.setSubtitles(subs)
 +            listitem.setMimeType('application/vnd.apple.mpegurl')
 +            listitem.setContentLookup(False)
-+            listitem.setProperty('inputstream.adaptive.manifest_headers', urlencode(headers))
++            listitem.setProperty('avplayer.manifest_headers', urlencode(headers))
 +            _lh = dict(req_headers)
 +            _lh['Content-Type'] = 'text/plain'
 +            _lb = json.dumps({'playbackEnvelope': _fp['env'], 'sessionHandoffToken': _fp['handoff'], 'licenseChallenge': '__CHA__'}).replace('"__CHA__"', '"{CHA-B64}"')
-+            listitem.setProperty('inputstream.adaptive.drm', json.dumps({'com.apple.fps': {'license': {
++            listitem.setProperty('avplayer.drm', json.dumps({'com.apple.fps': {'license': {
 +                'server_url': _fp['lic'],
 +                'server_certificate': _fp['cert'],
 +                'req_headers': urlencode(_lh),

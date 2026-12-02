@@ -63,11 +63,11 @@ diff -ruN a/default.py b/default.py
 +    stream_headers = playback.get("stream_headers") or {}
 +    if stream_headers:
 +        header_str = "&".join("%s=%s" % (k, quote(str(v), safe="")) for k, v in stream_headers.items())
-+        item.setProperty("inputstream.adaptive.manifest_headers", header_str)
-+        item.setProperty("inputstream.adaptive.stream_headers", header_str)
++        item.setProperty("avplayer.manifest_headers", header_str)
++        item.setProperty("avplayer.stream_headers", header_str)
 +    if playback.get("subtitles"):
 +        item.setSubtitles(playback["subtitles"])
-+    item.setProperty("inputstream.adaptive.drm", json.dumps(drm))
++    item.setProperty("avplayer.drm", json.dumps(drm))
 +    return item
 +
 +
